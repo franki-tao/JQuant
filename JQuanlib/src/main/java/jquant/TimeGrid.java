@@ -20,7 +20,13 @@ public class TimeGrid {
     private List<Double> mandatoryTimes_;
 
     //! \name Constructors
+    /*! Official default-constructs the three vectors, so an empty grid is a
+        valid object: {@code empty()} returns {@code true} and engines can
+        check the grid in {@code update()} before dereferencing it. */
     public TimeGrid() {
+        times_ = new ArrayList<>();
+        dt_ = new ArrayList<>();
+        mandatoryTimes_ = new ArrayList<>();
     }
 
     //! Regularly spaced time-grid
