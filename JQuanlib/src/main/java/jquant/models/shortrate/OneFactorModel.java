@@ -167,7 +167,7 @@ public abstract class OneFactorModel extends ShortRateModel {
             return tree_.probability(i, index, branch);
         }
 
-        public void setSpread(int spread) {
+        public void setSpread(double spread) {
             spread_ = spread;
         }
     }
