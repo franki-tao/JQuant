@@ -13,6 +13,19 @@ public class IborIndex extends InterestRateIndex {
     protected Handle<YieldTermStructure> termStructure_;
     protected boolean endOfMonth_;
 
+    /** Official constructor without a forwarding curve (empty Handle). */
+    public IborIndex(final String familyName,
+                     final Period tenor,
+                     int settlementDays,
+                     final Currency currency,
+                     final Calendar fixingCalendar,
+                     BusinessDayConvention convention,
+                     boolean endOfMonth,
+                     final DayCounter dayCounter) {
+        this(familyName, tenor, settlementDays, currency, fixingCalendar,
+                convention, endOfMonth, dayCounter, null);
+    }
+
     public IborIndex(final String familyName,
                      final Period tenor,
                      int settlementDays,

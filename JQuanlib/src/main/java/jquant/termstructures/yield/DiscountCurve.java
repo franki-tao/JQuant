@@ -74,6 +74,11 @@ public class DiscountCurve extends YieldTermStructure {
         return dates_.get(dates_.size() - 1);
     }
 
+    /** The curve nodes (official {@code InterpolatedCurve::dates()}). */
+    public List<Date> dates() {
+        return new ArrayList<>(dates_);
+    }
+
     @Override
     protected double discountImpl(double t) {
         final double tMax = times_[times_.length - 1];
