@@ -12,6 +12,7 @@ import jquant.indexes.IborIndex;
 import jquant.indexes.SwapIndex;
 import jquant.instruments.VanillaSwap;
 import jquant.pricingengines.DiscountingSwapEngine;
+import jquant.quotes.SimpleQuote;
 import jquant.termstructures.YieldTermStructure;
 import jquant.time.BusinessDayConvention;
 import jquant.time.Calendar;
@@ -73,6 +74,18 @@ public class SwapRateHelper extends RateHelper {
     private final RelinkableHandle<YieldTermStructure> discountRelinkableHandle_ =
             new RelinkableHandle<>();
     private VanillaSwap swap_;
+
+    /** Official raw-rate overload; wraps the rate in a {@link SimpleQuote}. */
+    public SwapRateHelper(double rate,
+                          Period tenor,
+                          Calendar calendar,
+                          Frequency fixedFrequency,
+                          BusinessDayConvention fixedConvention,
+                          DayCounter fixedDayCount,
+                          IborIndex iborIndex) {
+        this(new Handle<>(new SimpleQuote(rate), true), tenor, calendar,
+                fixedFrequency, fixedConvention, fixedDayCount, iborIndex);
+    }
 
     public SwapRateHelper(Handle<Quote> rate,
                           Period tenor,

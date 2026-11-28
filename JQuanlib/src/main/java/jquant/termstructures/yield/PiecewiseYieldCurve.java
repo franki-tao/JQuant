@@ -225,6 +225,52 @@ public class PiecewiseYieldCurve extends YieldTermStructure
                 null, bootstrap, null, requireBaseCurve(baseCurve));
     }
 
+    /**
+     * Official settlement-days constructor, with {@code Discount}/{@code LogLinear}
+     * defaults as in {@code PiecewiseYieldCurve<Discount, LogLinear>}.
+     */
+    public PiecewiseYieldCurve(int settlementDays,
+                               Calendar calendar,
+                               List<RateHelper> instruments,
+                               DayCounter dayCounter) {
+        this(settlementDays, calendar, instruments, dayCounter,
+                BootstrapTraits.Discount, new LogLinear(), 1.0e-12);
+    }
+
+    private PiecewiseYieldCurve(int settlementDays,
+                                Calendar calendar,
+                                List<RateHelper> instruments,
+                                DayCounter dayCounter,
+                                BootstrapTraits traits,
+                                Interpolator interpolator,
+                                double accuracy) {
+        super(settlementDays, calendar, dayCounter,
+                new ArrayList<>(), new ArrayList<>());
+        // GlobalBootstrap may take all its helpers in additionalHelpers, so the
+        // regular helper list can be empty (official IterativeBootstrap and
+        // LocalBootstrap still reject that).
+        QL_REQUIRE(instruments != null && !instruments.isEmpty(),
+                "no bootstrap helpers given");
+        QL_REQUIRE(traits != null, "null bootstrap traits");
+        QL_REQUIRE(interpolator != null, "null interpolator");
+        QL_REQUIRE(accuracy > 0.0, "accuracy must be positive");
+        instruments_ = new ArrayList<>(instruments);
+        traits_ = traits;
+        interpolator_ = interpolator;
+        accuracy_ = accuracy;
+        baseCurve_ = null;
+        localBootstrap_ = null;
+        globalBootstrap_ = null;
+        iterativeBootstrap_ = null;
+        for (RateHelper helper : instruments_) {
+            for (jquant.Quote quote : helper.notifications())
+                registerWith(quote);
+            for (jquant.patterns.Observable observable : helper.notificationObservables())
+                registerWith(observable);
+        }
+        bootstrap();
+    }
+
     private PiecewiseYieldCurve(Date referenceDate,
                                 Calendar calendar,
                                 List<RateHelper> instruments,

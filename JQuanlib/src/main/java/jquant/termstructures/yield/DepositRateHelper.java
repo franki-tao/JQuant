@@ -5,6 +5,7 @@ import jquant.Handle;
 import jquant.Quote;
 import jquant.Settings;
 import jquant.indexes.IborIndex;
+import jquant.quotes.SimpleQuote;
 import jquant.termstructures.YieldTermStructure;
 import jquant.time.BusinessDayConvention;
 import jquant.time.Calendar;
@@ -31,6 +32,18 @@ public class DepositRateHelper extends RateHelper {
     private final DayCounter dayCounter_;
     private Date fixingDate_;
     private IborIndex iborIndex_;
+
+    /** Official raw-rate overload; wraps the rate in a {@link SimpleQuote}. */
+    public DepositRateHelper(double rate,
+                             Period tenor,
+                             int fixingDays,
+                             Calendar calendar,
+                             BusinessDayConvention convention,
+                             boolean endOfMonth,
+                             DayCounter dayCounter) {
+        this(new Handle<>(new SimpleQuote(rate), true), tenor, fixingDays,
+                calendar, convention, endOfMonth, dayCounter);
+    }
 
     public DepositRateHelper(Handle<Quote> rate,
                              Period tenor,
