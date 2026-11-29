@@ -32,6 +32,12 @@ public final class Currencies {
     }
 
     // https://github.com/lballabio/QuantLib/blob/master/ql/currencies/europe.cpp
+    public static Currency gbp() {
+        return new Currency("British pound sterling", "GBP", 826, "£", "p", 100,
+                new Rounding(), new Currency(), Set.of());
+    }
+
+    // https://github.com/lballabio/QuantLib/blob/master/ql/currencies/europe.cpp
     public static Currency eur() {
         return new Currency("European Euro", "EUR", 978, "", "", 100,
                 new ClosestRounding(2, 5), new Currency(), Set.of());
