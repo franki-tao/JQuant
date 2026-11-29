@@ -45,8 +45,21 @@ public class ZeroCurve extends ZeroYieldStructure {
                      double[] yields,
                      DayCounter dayCounter,
                      Calendar calendar) {
-        super(dates.get(0), calendar, dayCounter,
+        this(dates, yields, dayCounter, calendar,
                 new ArrayList<>(), new ArrayList<>());
+    }
+
+    /** Additive overload completing the official
+     *  {@code InterpolatedZeroCurve(dates, yields, dayCounter, calendar,
+     *  jumps, jumpDates)} constructor from
+     *  {@code ql/termstructures/yield/zerocurve.hpp}. */
+    public ZeroCurve(List<Date> dates,
+                     double[] yields,
+                     DayCounter dayCounter,
+                     Calendar calendar,
+                     List<jquant.Handle<jquant.Quote>> jumps,
+                     List<Date> jumpDates) {
+        super(dates.get(0), calendar, dayCounter, jumps, jumpDates);
 
         // initialize(): compounding defaults to Continuous, so the input
         // rates are used as they are.
@@ -72,6 +85,15 @@ public class ZeroCurve extends ZeroYieldStructure {
         }
 
         interpolation_ = new LinearInterpolation(times_, data_);
+    }
+
+    public ZeroCurve(List<Date> dates,
+                     List<Double> yields,
+                     DayCounter dayCounter,
+                     Calendar calendar,
+                     List<jquant.Handle<jquant.Quote>> jumps,
+                     List<Date> jumpDates) {
+        this(dates, toArray(yields), dayCounter, calendar, jumps, jumpDates);
     }
 
     @Override
