@@ -20,6 +20,14 @@ import jquant.termstructures.volatility.equityfx.BlackVolTermStructure;
     \ingroup processes
 */
 public class BlackProcess extends GeneralizedBlackScholesProcess {
+    /** Official defaults: Euler discretization, no forced discretization. */
+    public BlackProcess(
+    final Handle<Quote> x0,
+    final Handle<YieldTermStructure> riskFreeTS,
+    final Handle<BlackVolTermStructure> blackVolTS) {
+        this(x0, riskFreeTS, blackVolTS, new EulerDiscretization(), false);
+    }
+
     public BlackProcess(
     final Handle<Quote> x0,
     final Handle<YieldTermStructure> riskFreeTS,
