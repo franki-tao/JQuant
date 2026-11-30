@@ -5,6 +5,7 @@ import jquant.PricingEngine;
 import jquant.indexes.IborIndex;
 import jquant.patterns.Observable;
 import jquant.time.BusinessDayConvention;
+import jquant.time.Calendar;
 import jquant.time.DayCounter;
 import jquant.time.Schedule;
 
@@ -26,6 +27,26 @@ public interface FixedVsFloatingSwap extends Observable {
     Swap.Type swapType();
 
     double nominal();
+
+    /** Official {@code FixedVsFloatingSwap::fixedNominals()}. */
+    default List<Double> fixedNominals() {
+        return List.of(nominal());
+    }
+
+    /** Official {@code FixedVsFloatingSwap::floatingNominals()}. */
+    default List<Double> floatingNominals() {
+        return List.of(nominal());
+    }
+
+    /** Official {@code FixedVsFloatingSwap::paymentLag()}. */
+    default int paymentLag() {
+        return 0;
+    }
+
+    /** Official {@code FixedVsFloatingSwap::paymentCalendar()}. */
+    default Calendar paymentCalendar() {
+        return null;
+    }
 
     double fixedRate();
 

@@ -11,6 +11,10 @@ import jquant.time.daycounters.Actual360;
  * <p>Port of QuantLib {@code ql/indexes/ibor/estr.{hpp,cpp}}.
  */
 public class Estr extends OvernightIndex {
+    public Estr() {
+        this(new Handle<>(null, false));
+    }
+
     public Estr(Handle<YieldTermStructure> h) {
         super("ESTR", 0, Currencies.eur(), new Target(), new Actual360(), h);
     }

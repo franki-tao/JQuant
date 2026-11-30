@@ -59,14 +59,14 @@ public class NonstandardSwap extends Swap {
     private final int paymentLag_;
     private final Calendar paymentCalendar_;
 
-    // Overnight-index options. The official conversion constructor only copies
-    // these from an OvernightIndexedSwap; MultipleResetsSwap is never one, so
-    // they keep the official default values.
-    private final boolean telescopicValueDates_ = false;
-    private final RateAveraging averagingMethod_ = RateAveraging.Compound;
-    private final Integer lookbackDays_ = null;
-    private final int lockoutDays_ = 0;
-    private final boolean applyObservationShift_ = false;
+    // Overnight-index options. The official conversion constructor copies
+    // these from an OvernightIndexedSwap; a MultipleResetsSwap keeps the
+    // official default values.
+    private boolean telescopicValueDates_ = false;
+    private RateAveraging averagingMethod_ = RateAveraging.Compound;
+    private Integer lookbackDays_ = null;
+    private int lockoutDays_ = 0;
+    private boolean applyObservationShift_ = false;
 
     /**
      * Official conversion constructor. A standard leg may carry fewer
@@ -98,6 +98,48 @@ public class NonstandardSwap extends Swap {
         // Standard legs repeat the last notional when the input vector is shorter.
         resize(fixedNominal_, fromVanilla.fixedLeg().size());
         resize(floatingNominal_, fromVanilla.floatingLeg().size());
+
+        init();
+    }
+
+    /**
+     * Official conversion constructor from any fixed-vs-floating swap.
+     * Observation conventions are preserved when the source is an
+     * {@link OvernightIndexedSwap}.
+     */
+    public NonstandardSwap(final FixedVsFloatingSwap fromVanilla) {
+        super(2);
+
+        type_ = fromVanilla.swapType();
+        fixedNominal_ = new ArrayList<>(fromVanilla.fixedNominals());
+        floatingNominal_ = new ArrayList<>(fromVanilla.floatingNominals());
+        fixedSchedule_ = fromVanilla.fixedSchedule();
+        fixedRate_ = new ArrayList<>(Collections.<Double>nCopies(
+                fromVanilla.fixedLeg().size(), fromVanilla.fixedRate()));
+        fixedDayCount_ = fromVanilla.fixedDayCount();
+        floatingSchedule_ = fromVanilla.floatingSchedule();
+        iborIndex_ = fromVanilla.iborIndex();
+        spread_ = new ArrayList<>(Collections.<Double>nCopies(
+                fromVanilla.floatingLeg().size(), fromVanilla.spread()));
+        gearing_ = new ArrayList<>(Collections.<Double>nCopies(
+                fromVanilla.floatingLeg().size(), 1.0));
+        singleSpreadAndGearing_ = true;
+        floatingDayCount_ = fromVanilla.floatingDayCount();
+        paymentConvention_ = fromVanilla.paymentConvention();
+        paymentLag_ = fromVanilla.paymentLag();
+        paymentCalendar_ = fromVanilla.paymentCalendar();
+
+        // Standard legs repeat the last notional when the input vector is shorter.
+        resize(fixedNominal_, fromVanilla.fixedLeg().size());
+        resize(floatingNominal_, fromVanilla.floatingLeg().size());
+
+        if (fromVanilla instanceof OvernightIndexedSwap ois) {
+            telescopicValueDates_ = ois.telescopicValueDates();
+            averagingMethod_ = ois.averagingMethod();
+            lookbackDays_ = ois.lookbackDays();
+            lockoutDays_ = ois.lockoutDays();
+            applyObservationShift_ = ois.applyObservationShift();
+        }
 
         init();
     }

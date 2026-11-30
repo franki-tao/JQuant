@@ -11,6 +11,10 @@ import jquant.time.daycounters.Actual360;
  * <p>Ported from QuantLib {@code ql/indexes/ibor/eonia.{hpp,cpp}}.
  */
 public class Eonia extends OvernightIndex {
+    public Eonia() {
+        this(new Handle<>(null, false));
+    }
+
     public Eonia(Handle<YieldTermStructure> h) {
         super("Eonia", 0, Currencies.eur(), new Target(), new Actual360(), h);
     }

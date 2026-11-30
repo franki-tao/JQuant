@@ -4,7 +4,9 @@ import jquant.Handle;
 import jquant.PricingEngine;
 import jquant.Settings;
 import jquant.cashflows.RateAveraging;
+import jquant.indexes.Corra;
 import jquant.indexes.OvernightIndex;
+import jquant.indexes.Sonia;
 import jquant.pricingengines.DiscountingSwapEngine;
 import jquant.termstructures.YieldTermStructure;
 import jquant.time.BusinessDayConvention;
@@ -25,7 +27,7 @@ import static jquant.math.CommonUtil.QL_REQUIRE;
  * {@code ql/instruments/makeois.{hpp,cpp}}.
  */
 public class MakeOIS {
-    private final Period swapTenor_;
+    private Period swapTenor_;
     private final OvernightIndex overnightIndex_;
 
     private Double fixedRate_ = null;
@@ -58,6 +60,10 @@ public class MakeOIS {
     private PricingEngine engine_ = null;
     private boolean telescopicValueDates_ = false;
     private RateAveraging averagingMethod_ = RateAveraging.Compound;
+    private Integer lookbackDays_ = null;
+    private int lockoutDays_ = 0;
+    private boolean applyObservationShift_ = false;
+    private Integer roundingPrecision_ = null;
 
     public MakeOIS(Period swapTenor, OvernightIndex overnightIndex) {
         swapTenor_ = swapTenor;
@@ -77,7 +83,9 @@ public class MakeOIS {
     }
 
     public OvernightIndexedSwap makeSwap() {
-        QL_REQUIRE(TimeUtils.neq(effectiveDate_, new Date()) || settlementDays_ == null,
+        // Official MakeOIS::operator(): effectiveDate_ == Date() (the empty
+        // date) or settlementDays_ == Null<Natural>().
+        QL_REQUIRE(TimeUtils.equals(effectiveDate_, new Date()) || settlementDays_ == null,
                 "cannot set both an explicit effective date and settlement days; "
                         + "use one or the other");
 
@@ -86,8 +94,18 @@ public class MakeOIS {
             startDate = effectiveDate_;
         } else {
             // settlement days: override if set, else fallback to default by
-            // index name (Sonia 0, Corra 1, otherwise 2)
-            int settlementDays = settlementDays_ != null ? settlementDays_ : 2;
+            // index type (Sonia 0, Corra 1, otherwise 2), as in the official
+            // MakeOIS conversion operator.
+            int settlementDays;
+            if (settlementDays_ != null) {
+                settlementDays = settlementDays_;
+            } else if (overnightIndex_ instanceof Sonia) {
+                settlementDays = 0;
+            } else if (overnightIndex_ instanceof Corra) {
+                settlementDays = 1;
+            } else {
+                settlementDays = 2;
+            }
 
             Date refDate = Settings.instance.evaluationDate().Date();
             // settlement days are counted from the actual evaluation date,
@@ -157,7 +175,9 @@ public class MakeOIS {
             OvernightIndexedSwap temp = new OvernightIndexedSwap(type_, nominal_,
                     fixedSchedule, 0.0, fixedDayCount_, overnightSchedule,
                     overnightIndex_, overnightSpread_, paymentLag_, paymentAdjustment_,
-                    paymentCalendar_, telescopicValueDates_, averagingMethod_);
+                    paymentCalendar_, telescopicValueDates_, averagingMethod_,
+                    lookbackDays_, lockoutDays_, applyObservationShift_,
+                    roundingPrecision_);
             if (engine_ == null) {
                 Handle<YieldTermStructure> disc = overnightIndex_.forwardingTermStructure();
                 QL_REQUIRE(!disc.empty(), "null term structure set to this instance of "
@@ -174,7 +194,9 @@ public class MakeOIS {
         OvernightIndexedSwap ois = new OvernightIndexedSwap(type_, nominal_,
                 fixedSchedule, usedFixedRate, fixedDayCount_, overnightSchedule,
                 overnightIndex_, overnightSpread_, paymentLag_, paymentAdjustment_,
-                paymentCalendar_, telescopicValueDates_, averagingMethod_);
+                paymentCalendar_, telescopicValueDates_, averagingMethod_,
+                lookbackDays_, lockoutDays_, applyObservationShift_,
+                roundingPrecision_);
 
         if (engine_ == null) {
             Handle<YieldTermStructure> disc = overnightIndex_.forwardingTermStructure();
@@ -227,6 +249,10 @@ public class MakeOIS {
 
     public MakeOIS withTerminationDate(Date terminationDate) {
         terminationDate_ = terminationDate;
+        // Official MakeOIS::withTerminationDate: an explicit termination date
+        // replaces the tenor.
+        if (!TimeUtils.equals(terminationDate, new Date()))
+            swapTenor_ = new Period();
         return this;
     }
 
@@ -346,6 +372,9 @@ public class MakeOIS {
 
     public MakeOIS withMaturityEndOfMonth(boolean flag) {
         maturityEndOfMonth_ = flag;
+        // Official MakeOIS::withMaturityEndOfMonth switches off the default
+        // end-of-month handling.
+        isDefaultEOM_ = false;
         return this;
     }
 
@@ -371,6 +400,30 @@ public class MakeOIS {
 
     public MakeOIS withAveragingMethod(RateAveraging averagingMethod) {
         averagingMethod_ = averagingMethod;
+        return this;
+    }
+
+    //! Official {@code MakeOIS::withLookbackDays}.
+    public MakeOIS withLookbackDays(Integer lookbackDays) {
+        lookbackDays_ = lookbackDays;
+        return this;
+    }
+
+    //! Official {@code MakeOIS::withLockoutDays}.
+    public MakeOIS withLockoutDays(int lockoutDays) {
+        lockoutDays_ = lockoutDays;
+        return this;
+    }
+
+    //! Official {@code MakeOIS::withObservationShift}.
+    public MakeOIS withObservationShift(boolean applyObservationShift) {
+        applyObservationShift_ = applyObservationShift;
+        return this;
+    }
+
+    //! Official {@code MakeOIS::withRoundingPrecision}.
+    public MakeOIS withRoundingPrecision(Integer roundingPrecision) {
+        roundingPrecision_ = roundingPrecision;
         return this;
     }
 
