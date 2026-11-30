@@ -130,7 +130,12 @@ public class DiscountingSwapEngine implements PricingEngine, Observer {
             Date pay = arguments_.fixedPayDates.get(i);
             if (!jquant.CashFlow.hasOccurred(pay, settlement, Optional.of(false))) {
                 double df = discount.discount(pay, false) / settlementDiscount;
-                annuity += arguments_.nominal * arguments_.fixedYearFractions.get(i) * df;
+                // Official FixedVsFloatingSwap reports per-coupon fixed
+                // nominals; fall back to the flat nominal for older callers.
+                double nominal = (arguments_.fixedNominals != null
+                        && i < arguments_.fixedNominals.size())
+                        ? arguments_.fixedNominals.get(i) : arguments_.nominal;
+                annuity += nominal * arguments_.fixedYearFractions.get(i) * df;
             }
         }
         QL_REQUIRE(annuity != 0.0, "null fixed annuity");
@@ -185,6 +190,8 @@ public class DiscountingSwapEngine implements PricingEngine, Observer {
         public List<Date> fixedResetDates;
         public List<Date> fixedPayDates;
         public List<Double> fixedYearFractions;
+        /** Per-coupon fixed nominals; {@code null} falls back to {@link #nominal}. */
+        public List<Double> fixedNominals;
         public List<CashFlow> floatingLeg;
         /** Nominal times accrual period, one entry per floating cash flow. */
         public List<Double> floatingNominalAccruals;

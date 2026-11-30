@@ -237,13 +237,31 @@ public class PiecewiseYieldCurve extends YieldTermStructure
                 BootstrapTraits.Discount, new LogLinear(), 1.0e-12);
     }
 
-    private PiecewiseYieldCurve(int settlementDays,
-                                Calendar calendar,
-                                List<RateHelper> instruments,
-                                DayCounter dayCounter,
-                                BootstrapTraits traits,
-                                Interpolator interpolator,
-                                double accuracy) {
+    /**
+     * Official settlement-days constructor with explicit traits and
+     * interpolator, mirroring {@code PiecewiseYieldCurve<Traits, Interpolator>}.
+     */
+    public PiecewiseYieldCurve(int settlementDays,
+                               Calendar calendar,
+                               List<RateHelper> instruments,
+                               DayCounter dayCounter,
+                               BootstrapTraits traits,
+                               Interpolator interpolator) {
+        this(settlementDays, calendar, instruments, dayCounter,
+                traits, interpolator, 1.0e-12);
+    }
+
+    /**
+     * Official settlement-days constructor with explicit traits and
+     * interpolator, mirroring {@code PiecewiseYieldCurve<Traits, Interpolator>}.
+     */
+    public PiecewiseYieldCurve(int settlementDays,
+                               Calendar calendar,
+                               List<RateHelper> instruments,
+                               DayCounter dayCounter,
+                               BootstrapTraits traits,
+                               Interpolator interpolator,
+                               double accuracy) {
         super(settlementDays, calendar, dayCounter,
                 new ArrayList<>(), new ArrayList<>());
         // GlobalBootstrap may take all its helpers in additionalHelpers, so the

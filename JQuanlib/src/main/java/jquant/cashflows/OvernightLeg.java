@@ -43,6 +43,7 @@ public class OvernightLeg {
     private Integer lookbackDays_ = null;
     private int lockoutDays_ = 0;
     private boolean applyObservationShift_ = false;
+    private Integer roundingPrecision_ = null;
 
     public OvernightLeg(final Schedule schedule, final OvernightIndex overnightIndex) {
         schedule_ = schedule;
@@ -162,6 +163,12 @@ public class OvernightLeg {
         return this;
     }
 
+    //! Official {@code OvernightLeg::withRoundingPrecision}.
+    public OvernightLeg withRoundingPrecision(Integer roundingPrecision) {
+        roundingPrecision_ = roundingPrecision;
+        return this;
+    }
+
     private static double get(final List<Double> v, int i, double defaultValue) {
         return v.isEmpty() ? defaultValue : v.get(Math.min(i, v.size() - 1));
     }
@@ -228,7 +235,12 @@ public class OvernightLeg {
                     averagingMethod_,
                     lookbackDays_,
                     lockoutDays_,
-                    applyObservationShift_);
+                    applyObservationShift_,
+                    false,
+                    new Date(),
+                    new Date(),
+                    new Date(),
+                    roundingPrecision_);
 
             if (couponPricer_ != null)
                 coupon.setPricer(couponPricer_);
