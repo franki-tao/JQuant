@@ -128,3 +128,68 @@ export interface PresetItem<T> {
   description: string;
   request: T;
 }
+
+export type OisInterpolation =
+  | 'LOG_LINEAR_DISCOUNT'
+  | 'CUBIC_SPLINE'
+  | 'CONVEX_MONOTONE';
+
+export interface OisQuote {
+  tenor: string;
+  rate: number;
+}
+
+export interface OisBootstrapRequest {
+  evaluationDate: string;
+  currency: string;
+  overnightIndex: string;
+  interpolation: OisInterpolation;
+  settlementDays: number;
+  quotes: OisQuote[];
+}
+
+export interface OisPillarPoint {
+  tenor: string;
+  pillarDate: string;
+  yearFraction: number;
+  marketRate: number;
+  impliedRate: number;
+  quoteError: number;
+  zeroRate: number;
+  forwardRate: number;
+  discountFactor: number;
+}
+
+export interface OisCurveSample {
+  date: string;
+  yearFraction: number;
+  zeroRate: number;
+  forwardRate: number;
+  discountFactor: number;
+}
+
+export interface OisBootstrapResponse {
+  evaluationDate: string;
+  referenceDate: string;
+  currency: string;
+  overnightIndex: string;
+  interpolation: OisInterpolation;
+  interpolatorTrait: string;
+  curveDayCounter: string;
+  zeroRateCompounding: string;
+  zeroRateDayCounter: string;
+  forwardTenor: string;
+  forwardCompounding: string;
+  forwardDayCounter: string;
+  settlementDays: number;
+  maxAbsQuoteError: number;
+  pillars: OisPillarPoint[];
+  samples: OisCurveSample[];
+  elapsedMs: number;
+}
+
+export interface OisCurvePreset extends PresetItem<OisBootstrapRequest> {
+  currency: string;
+  overnightIndex: string;
+}
+

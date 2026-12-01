@@ -2,6 +2,9 @@ import type {
   FixedRateBondRequest,
   FixedRateBondResponse,
   HealthResponse,
+  OisBootstrapRequest,
+  OisBootstrapResponse,
+  OisCurvePreset,
   PresetItem,
   VanillaOptionRequest,
   VanillaOptionResponse,
@@ -42,6 +45,14 @@ export const api = {
 
   compareVanillaOptions: (payload: VanillaOptionRequest) =>
     requestJson<VanillaOptionResponse>('/api/v1/options/vanilla/compare', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getCurvePresets: () => requestJson<OisCurvePreset[]>('/api/v1/curves/presets'),
+
+  bootstrapOisCurve: (payload: OisBootstrapRequest) =>
+    requestJson<OisBootstrapResponse>('/api/v1/curves/ois/bootstrap', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
