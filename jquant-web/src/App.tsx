@@ -3,11 +3,12 @@ import { api } from './api/client';
 import type { HealthResponse } from './types/api';
 import { BondWorkbench } from './components/BondWorkbench';
 import { OptionLab } from './components/OptionLab';
+import { YieldCurveWorkbench } from './components/YieldCurveWorkbench';
 
-type ActiveTab = 'bonds' | 'options';
+type ActiveTab = 'curves' | 'bonds' | 'options';
 
 export const App: React.FC = () => {
-  const [tab, setTab] = useState<ActiveTab>('bonds');
+  const [tab, setTab] = useState<ActiveTab>('curves');
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [offline, setOffline] = useState(false);
 
@@ -33,6 +34,13 @@ export const App: React.FC = () => {
         </div>
 
         <nav className="nav-tabs" aria-label="Pricing modules">
+          <button
+            type="button"
+            className={`nav-tab ${tab === 'curves' ? 'active' : ''}`}
+            onClick={() => setTab('curves')}
+          >
+            Yield Curves
+          </button>
           <button
             type="button"
             className={`nav-tab ${tab === 'bonds' ? 'active' : ''}`}
@@ -66,7 +74,7 @@ export const App: React.FC = () => {
       </header>
 
       <main className="main-content">
-        {tab === 'bonds' ? <BondWorkbench /> : <OptionLab />}
+        {tab === 'curves' ? <YieldCurveWorkbench /> : tab === 'bonds' ? <BondWorkbench /> : <OptionLab />}
       </main>
     </div>
   );

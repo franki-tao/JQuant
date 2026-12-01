@@ -17,6 +17,8 @@ interface SvgLineChartProps {
   referenceX?: number;
   referenceLabel?: string;
   height?: number;
+  xAxisLabel?: string;
+  yAxisLabel?: string;
 }
 
 export const SvgLineChart: React.FC<SvgLineChartProps> = ({
@@ -29,6 +31,8 @@ export const SvgLineChart: React.FC<SvgLineChartProps> = ({
   referenceX,
   referenceLabel,
   height = 240,
+  xAxisLabel,
+  yAxisLabel,
 }) => {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
@@ -37,7 +41,12 @@ export const SvgLineChart: React.FC<SvgLineChartProps> = ({
   }
 
   const width = 640;
-  const pad = { top: 20, right: 20, bottom: 34, left: 58 };
+  const pad = {
+    top: 20,
+    right: 20,
+    bottom: xAxisLabel ? 46 : 34,
+    left: yAxisLabel ? 66 : 58,
+  };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
@@ -140,7 +149,7 @@ export const SvgLineChart: React.FC<SvgLineChartProps> = ({
             <text
               key={idx}
               x={x}
-              y={height - 10}
+              y={height - (xAxisLabel ? 22 : 10)}
               textAnchor="middle"
               fill="#94a3b8"
               fontSize="10.5"
@@ -198,6 +207,32 @@ export const SvgLineChart: React.FC<SvgLineChartProps> = ({
             />
           );
         })}
+
+        {yAxisLabel && (
+          <text
+            x={14}
+            y={pad.top + plotH / 2}
+            textAnchor="middle"
+            fill="#94a3b8"
+            fontSize="10"
+            fontFamily="var(--font-sans)"
+            transform={`rotate(-90, 14, ${pad.top + plotH / 2})`}
+          >
+            {yAxisLabel}
+          </text>
+        )}
+        {xAxisLabel && (
+          <text
+            x={pad.left + plotW / 2}
+            y={height - 4}
+            textAnchor="middle"
+            fill="#94a3b8"
+            fontSize="10"
+            fontFamily="var(--font-sans)"
+          >
+            {xAxisLabel}
+          </text>
+        )}
 
         {/* Hover crosshair & dots */}
         {hoverIdx !== null && (

@@ -7,6 +7,8 @@ import jquant.time.Date;
 import jquant.time.DayCounter;
 import jquant.time.Frequency;
 import jquant.time.Month;
+import jquant.time.Period;
+import jquant.time.TimeUnit;
 import jquant.time.calendars.NullCalendar;
 import jquant.time.calendars.Target;
 import jquant.time.calendars.UnitedKingdom;
@@ -17,6 +19,8 @@ import jquant.time.daycounters.ActualActual;
 import jquant.time.daycounters.Thirty360;
 
 import java.time.LocalDate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class QuantTypeMapper {
 
@@ -102,4 +106,31 @@ public final class QuantTypeMapper {
             default -> throw new IllegalArgumentException("Unsupported businessDayConvention: " + code);
         };
     }
+
+    private static final Pattern TENOR_PATTERN = Pattern.compile("^(\\d+)([DWMY])$");
+
+    public static Period toPeriod(String tenor) {
+        if (tenor == null || tenor.isBlank()) {
+            throw new IllegalArgumentException("tenor is required (e.g. 1M, 18M, 30Y)");
+        }
+        String normalized = tenor.trim().toUpperCase();
+        Matcher matcher = TENOR_PATTERN.matcher(normalized);
+        if (!matcher.matches()) {
+            throw new IllegalArgumentException(
+                    "Unsupported tenor: " + tenor + " (expected a count plus D, W, M or Y, e.g. 1M, 18M, 30Y)");
+        }
+        int count = Integer.parseInt(matcher.group(1));
+        if (count <= 0) {
+            throw new IllegalArgumentException("tenor count must be positive: " + tenor);
+        }
+        TimeUnit unit = switch (matcher.group(2)) {
+            case "D" -> TimeUnit.DAYS;
+            case "W" -> TimeUnit.WEEKS;
+            case "M" -> TimeUnit.MONTHS;
+            case "Y" -> TimeUnit.YEARS;
+            default -> throw new IllegalArgumentException("Unsupported tenor: " + tenor);
+        };
+        return new Period(count, unit);
+    }
+
 }
