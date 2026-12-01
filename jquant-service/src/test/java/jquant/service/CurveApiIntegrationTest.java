@@ -18,6 +18,8 @@ import static org.assertj.core.api.Assertions.within;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -214,4 +216,35 @@ class CurveApiIntegrationTest {
         assertThat(Math.abs(rate)).isLessThan(1.0);
     }
 
+    @Test
+    void corsAllowsConfiguredLocalhostAndLoopbackOrigins() throws Exception {
+        JsonNode presets = objectMapper.readTree(
+                mockMvc.perform(get("/api/v1/curves/presets"))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString());
+        String body = objectMapper.writeValueAsString(presets.get(0).path("request"));
+
+        for (String origin : new String[] {
+                "http://localhost:5173",
+                "http://127.0.0.1:5173",
+                "http://localhost:3000"
+        }) {
+            mockMvc.perform(options("/api/v1/curves/ois/bootstrap")
+                            .header("Origin", origin)
+                            .header("Access-Control-Request-Method", "POST")
+                            .header("Access-Control-Request-Headers", "content-type"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Access-Control-Allow-Origin", origin));
+
+            mockMvc.perform(post("/api/v1/curves/ois/bootstrap")
+                            .header("Origin", origin)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Access-Control-Allow-Origin", origin))
+                    .andExpect(jsonPath("$.samples.length()").isNumber());
+        }
+    }
 }
