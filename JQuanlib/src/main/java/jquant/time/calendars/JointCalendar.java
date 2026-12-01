@@ -22,6 +22,11 @@ public class JointCalendar extends Calendar {
         impl_ = new JointCalendarImpl(List.of(c1, c2), rule);
     }
 
+    /** Official three-calendar constructor; rule defaults to JoinHolidays. */
+    public JointCalendar(Calendar c1, Calendar c2, Calendar c3) {
+        this(c1, c2, c3, Rule.JoinHolidays);
+    }
+
     public JointCalendar(Calendar c1, Calendar c2, Calendar c3, Rule rule) {
         impl_ = new JointCalendarImpl(List.of(c1, c2, c3), rule);
     }
