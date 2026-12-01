@@ -103,6 +103,12 @@ public class Swap extends Instrument {
         return legs_.size();
     }
 
+    /*! Official {@code Swap::legs()} in {@code ql/instruments/swap.hpp}:
+        returns the cash-flow legs of the swap. */
+    public List<List<CashFlow>> legs() {
+        return legs_;
+    }
+
     public List<CashFlow> leg(int j) {
         QL_REQUIRE(j >= 0 && j < legs_.size(), "leg " + j + " doesn't exist");
         return legs_.get(j);

@@ -169,11 +169,16 @@ public class DiscountingConstNotionalCrossCurrencySwapEngine
                 Handle<YieldTermStructure> legDiscountCurve;
                 if (arguments_.currencies.get(legNo).equals(domesticCcy_)) {
                     legDiscountCurve = domesticCcyDiscountCurve_;
+                } else if (arguments_.currencies.get(legNo).equals(foreignCcy_)) {
+                    legDiscountCurve = foreignCcyDiscountCurve_;
                 } else {
-                    QL_REQUIRE(arguments_.currencies.get(legNo).equals(foreignCcy_),
-                            "leg ccy (" + arguments_.currencies.get(legNo).code()
-                                    + ") must be domesticCcy (" + domesticCcy_.code()
-                                    + ") or foreignCcy (" + foreignCcy_.code() + ")");
+                    // The official QL_REQUIRE message is evaluated only on
+                    // failure; a Java argument would be evaluated eagerly and
+                    // could call code() on an empty currency.
+                    QL_FAIL("leg ccy ("
+                            + arguments_.currencies.get(legNo).code()
+                            + ") must be domesticCcy (" + domesticCcy_.code()
+                            + ") or foreignCcy (" + foreignCcy_.code() + ")");
                     legDiscountCurve = foreignCcyDiscountCurve_;
                 }
                 results_.npvDateDiscounts[legNo] =
