@@ -63,6 +63,26 @@ public class Swap extends Instrument {
         registerLegs();
     }
 
+    /*! Multi-leg constructor. Official
+        {@code Swap::Swap(const std::vector<Leg>&, const std::vector<bool>&)}
+        in {@code ql/instruments/swap.cpp}: a true payer flag stores -1,
+        otherwise the leg keeps the default +1. The official {@code vector<bool>}
+        is mapped to a Java boolean array.
+    */
+    public Swap(List<List<CashFlow>> legs, boolean[] payer) {
+        this(legs.size());
+        QL_REQUIRE(payer.length == legs_.size(),
+                "size mismatch between payer (" + payer.length
+                        + ") and legs (" + legs_.size() + ")");
+        Arrays.fill(payer_, 1.0);
+        for (int j = 0; j < legs_.size(); ++j) {
+            legs_.set(j, legs.get(j));
+            if (payer[j])
+                payer_[j] = -1.0;
+        }
+        registerLegs();
+    }
+
     protected void registerLegs() {
         for (List<CashFlow> leg : legs_) {
             for (CashFlow cashflow : leg)

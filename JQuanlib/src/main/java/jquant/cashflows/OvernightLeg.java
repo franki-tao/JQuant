@@ -43,6 +43,7 @@ public class OvernightLeg {
     private Integer lookbackDays_ = null;
     private int lockoutDays_ = 0;
     private boolean applyObservationShift_ = false;
+    private boolean compoundSpreadDaily_ = false;
     private Integer roundingPrecision_ = null;
 
     public OvernightLeg(final Schedule schedule, final OvernightIndex overnightIndex) {
@@ -163,6 +164,15 @@ public class OvernightLeg {
         return this;
     }
 
+    /*! Official {@code OvernightLeg::compoundingSpreadDaily(bool)} in
+        {@code ql/cashflows/overnightindexedcoupon.cpp}; the Java builder
+        follows the {@code with...} naming used by this class.
+    */
+    public OvernightLeg withCompoundingSpreadDaily(boolean compoundSpreadDaily) {
+        compoundSpreadDaily_ = compoundSpreadDaily;
+        return this;
+    }
+
     //! Official {@code OvernightLeg::withRoundingPrecision}.
     public OvernightLeg withRoundingPrecision(Integer roundingPrecision) {
         roundingPrecision_ = roundingPrecision;
@@ -236,7 +246,7 @@ public class OvernightLeg {
                     lookbackDays_,
                     lockoutDays_,
                     applyObservationShift_,
-                    false,
+                    compoundSpreadDaily_,
                     new Date(),
                     new Date(),
                     new Date(),
