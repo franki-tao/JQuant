@@ -51,6 +51,9 @@ public final class QuantTypeMapper {
             case "ACT_365F", "ACTUAL_365_FIXED" -> new Actual365Fixed();
             case "ACT_360", "ACTUAL_360" -> new Actual360(false);
             case "THIRTY_360_USA", "30_360" -> new Thirty360(Thirty360.Convention.USA, new Date());
+            case "THIRTY_360_BOND", "THIRTY_360_BOND_BASIS", "30_360_BOND" ->
+                    new Thirty360(Thirty360.Convention.BondBasis);
+            case "THIRTY_360_ISDA", "30_360_ISDA" -> new Thirty360(Thirty360.Convention.ISDA);
             default -> throw new IllegalArgumentException("Unsupported dayCounter: " + code);
         };
     }

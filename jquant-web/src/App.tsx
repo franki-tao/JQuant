@@ -4,8 +4,9 @@ import type { HealthResponse } from './types/api';
 import { BondWorkbench } from './components/BondWorkbench';
 import { OptionLab } from './components/OptionLab';
 import { YieldCurveWorkbench } from './components/YieldCurveWorkbench';
+import { ConvertibleCallableLab } from './components/ConvertibleCallableLab';
 
-type ActiveTab = 'curves' | 'bonds' | 'options';
+type ActiveTab = 'curves' | 'convertibles' | 'bonds' | 'options';
 
 export const App: React.FC = () => {
   const [tab, setTab] = useState<ActiveTab>('curves');
@@ -43,6 +44,13 @@ export const App: React.FC = () => {
           </button>
           <button
             type="button"
+            className={`nav-tab ${tab === 'convertibles' ? 'active' : ''}`}
+            onClick={() => setTab('convertibles')}
+          >
+            Convertibles
+          </button>
+          <button
+            type="button"
             className={`nav-tab ${tab === 'bonds' ? 'active' : ''}`}
             onClick={() => setTab('bonds')}
           >
@@ -74,7 +82,15 @@ export const App: React.FC = () => {
       </header>
 
       <main className="main-content">
-        {tab === 'curves' ? <YieldCurveWorkbench /> : tab === 'bonds' ? <BondWorkbench /> : <OptionLab />}
+        {tab === 'curves' ? (
+          <YieldCurveWorkbench />
+        ) : tab === 'convertibles' ? (
+          <ConvertibleCallableLab />
+        ) : tab === 'bonds' ? (
+          <BondWorkbench />
+        ) : (
+          <OptionLab />
+        )}
       </main>
     </div>
   );

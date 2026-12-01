@@ -16,7 +16,7 @@ public class OpenApiConfig {
                         .title("JQuant Pricing & Analytics API")
                         .version("v1")
                         .description("Extensible REST & OpenAPI service layer powered by JQuanlib (Java 17 QuantLib port). "
-                                + "Designed for interactive bond analytics, multi-engine option comparison, and OIS yield-curve bootstrap.")
+                                + "Designed for interactive bond analytics, convertible and callable-bond laboratories, multi-engine option comparison, and OIS yield-curve bootstrap.")
                         .license(new License().name("QuantLib-compatible")));
     }
 }

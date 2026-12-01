@@ -193,3 +193,137 @@ export interface OisCurvePreset extends PresetItem<OisBootstrapRequest> {
   overnightIndex: string;
 }
 
+
+
+export interface ConvertibleAnalyzeRequest {
+  evaluationDate: string;
+  issueDate: string;
+  maturityDate: string;
+  spot: number;
+  conversionRatio: number;
+  couponRate: number;
+  riskFreeRate: number;
+  dividendYield: number;
+  volatility: number;
+  creditSpread: number;
+  settlementDays: number;
+  redemption: number;
+  frequency: string;
+  dayCounter: string;
+  calendar: string;
+  exerciseStyle: 'AMERICAN' | 'EUROPEAN' | string;
+  treeType: string;
+  timeSteps: number;
+  spotPoints: number;
+  spotMin: number;
+  spotMax: number;
+}
+
+export interface ConvertibleSpotPoint {
+  spot: number;
+  convertiblePrice: number;
+  bondFloor: number;
+  conversionParity: number;
+}
+
+export interface ConvertibleAnalyzeResponse {
+  evaluationDate: string;
+  settlementDate: string;
+  maturityDate: string;
+  spot: number;
+  conversionRatio: number;
+  conversionParity: number;
+  conversionParityConvention: string;
+  convertibleNpv: number;
+  convertibleCleanPrice: number;
+  bondFloor: number;
+  bondFloorCleanPrice: number;
+  premiumOverParity: number;
+  premiumOverFloor: number;
+  engine: string;
+  treeType: string;
+  exerciseStyle: string;
+  timeSteps: number;
+  profile: ConvertibleSpotPoint[];
+  elapsedMs: number;
+}
+
+export interface CallabilitySpec {
+  date: string;
+  type: 'CALL' | 'PUT' | string;
+  price: number;
+  priceType: 'CLEAN' | 'DIRTY' | string;
+}
+
+export interface CallableAnalyzeRequest {
+  evaluationDate: string;
+  issueDate: string;
+  maturityDate: string;
+  couponRate: number;
+  discountRate: number;
+  hullWhiteMeanReversion: number;
+  hullWhiteVolatility: number;
+  settlementDays: number;
+  faceAmount: number;
+  redemption: number;
+  frequency: string;
+  dayCounter: string;
+  curveDayCounter: string;
+  calendar: string;
+  businessDayConvention: string;
+  compounding: string;
+  oasFrequency: string;
+  marketCleanPrice: number;
+  durationBump: number;
+  timeSteps: number;
+  yieldPoints: number;
+  yieldMin: number;
+  yieldMax: number;
+  callSchedule: CallabilitySpec[];
+}
+
+export interface CallableYieldPoint {
+  yield: number;
+  callableCleanPrice: number;
+  optionFreeCleanPrice: number;
+}
+
+export interface CallableAnalyzeResponse {
+  evaluationDate: string;
+  settlementDate: string;
+  maturityDate: string;
+  modelCleanPrice: number;
+  modelDirtyPrice: number;
+  accruedAmount: number;
+  optionFreeCleanPrice: number;
+  optionValue: number;
+  marketCleanPrice: number;
+  oas: number;
+  oasBps: number;
+  effectiveDuration: number;
+  effectiveConvexity: number;
+  durationBump: number;
+  hullWhiteMeanReversion: number;
+  hullWhiteVolatility: number;
+  discountRate: number;
+  callPriceLevel: number | null;
+  engine: string;
+  shortRateModel: string;
+  oasCompounding: string;
+  oasFrequency: string;
+  timeSteps: number;
+  yieldProfile: CallableYieldPoint[];
+  elapsedMs: number;
+}
+
+export interface HybridBondPreset<T> {
+  id: string;
+  name: string;
+  description: string;
+  request: T;
+}
+
+export interface HybridBondPresets {
+  convertibles: HybridBondPreset<ConvertibleAnalyzeRequest>[];
+  callables: HybridBondPreset<CallableAnalyzeRequest>[];
+}
