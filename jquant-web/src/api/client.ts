@@ -1,7 +1,12 @@
 import type {
+  CallableAnalyzeRequest,
+  CallableAnalyzeResponse,
+  ConvertibleAnalyzeRequest,
+  ConvertibleAnalyzeResponse,
   FixedRateBondRequest,
   FixedRateBondResponse,
   HealthResponse,
+  HybridBondPresets,
   OisBootstrapRequest,
   OisBootstrapResponse,
   OisCurvePreset,
@@ -53,6 +58,20 @@ export const api = {
 
   bootstrapOisCurve: (payload: OisBootstrapRequest) =>
     requestJson<OisBootstrapResponse>('/api/v1/curves/ois/bootstrap', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getConvertiblePresets: () => requestJson<HybridBondPresets>('/api/v1/cbonds/presets'),
+
+  analyzeConvertible: (payload: ConvertibleAnalyzeRequest) =>
+    requestJson<ConvertibleAnalyzeResponse>('/api/v1/cbonds/convertible/analyze', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  analyzeCallable: (payload: CallableAnalyzeRequest) =>
+    requestJson<CallableAnalyzeResponse>('/api/v1/cbonds/callable/analyze', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
