@@ -40,10 +40,20 @@ public class MakeSwaption {
     private Optional<Boolean> useIndexedCoupons_ = Optional.empty();
     private PricingEngine engine_ = null;
 
+    /** Official two-argument form: strike defaults to {@code Null<Rate>} (ATM). */
+    public MakeSwaption(SwapIndex swapIndex, Period optionTenor) {
+        this(swapIndex, optionTenor, Double.NaN);
+    }
+
     public MakeSwaption(SwapIndex swapIndex, Period optionTenor, double strike) {
         swapIndex_ = swapIndex;
         optionTenor_ = optionTenor;
         strike_ = strike;
+    }
+
+    /** Official two-argument form: strike defaults to {@code Null<Rate>} (ATM). */
+    public MakeSwaption(SwapIndex swapIndex, Date fixingDate) {
+        this(swapIndex, fixingDate, Double.NaN);
     }
 
     public MakeSwaption(SwapIndex swapIndex, Date fixingDate, double strike) {
