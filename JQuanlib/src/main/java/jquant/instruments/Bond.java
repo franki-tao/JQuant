@@ -225,6 +225,32 @@ public class Bond extends Instrument {
             registerWith(cashflow);
     }
 
+    /**
+     * Copy constructor, as used by official {@code BondHelper}'s
+     * {@code make_shared<Bond>(*bond)} slice copy. Only the {@code Bond} base
+     * state is copied: the cash flows and redemption flows are shared with the
+     * original bond (not cloned), the notional dates are copied, and the copy
+     * registers with the cash flows. {@code addRedemptionsToCashflows} is not
+     * called again, so the copy keeps exactly the original set of flows.
+     */
+    public Bond(Bond other) {
+        super();
+        settlementDays_ = other.settlementDays_;
+        calendar_ = other.calendar_;
+        notionalSchedule_ = new ArrayList<>(other.notionalSchedule_.size());
+        for (Date d : other.notionalSchedule_)
+            notionalSchedule_.add(d == null ? new Date() : d.copy());
+        notionals_ = new ArrayList<>(other.notionals_);
+        cashflows_ = new ArrayList<>(other.cashflows_);
+        redemptions_ = new ArrayList<>(other.redemptions_);
+        maturityDate_ = other.maturityDate_.copy();
+        issueDate_ = other.issueDate_.copy();
+        settlementValue_ = other.settlementValue_;
+
+        for (CashFlow cashflow : cashflows_)
+            registerWith(cashflow);
+    }
+
     //! \name Inspectors
     public int settlementDays() {
         return settlementDays_;
@@ -315,6 +341,23 @@ public class Bond extends Instrument {
 
     public Date settlementDate() {
         return settlementDate(new Date());
+    }
+
+    //! next cash-flow date after the given settlement date
+    public Date nextCashFlowDate() {
+        return nextCashFlowDate(new Date());
+    }
+
+    /**
+     * Official {@code Bond::nextCashFlowDate}, delegated to
+     * {@code BondFunctions}/{@code CashFlows::nextCashFlowDate} with
+     * {@code includeSettlementDateFlows = false}. A null date means the
+     * bond's settlement date.
+     */
+    public Date nextCashFlowDate(Date d) {
+        if (d == null || TimeUtils.equals(d, new Date()))
+            d = settlementDate();
+        return CashFlows.nextCashFlowDate(cashflows_, false, d).copy();
     }
 
     public Date settlementDate(Date d) {

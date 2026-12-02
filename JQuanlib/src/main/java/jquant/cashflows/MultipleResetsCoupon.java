@@ -36,6 +36,20 @@ public class MultipleResetsCoupon extends FloatingRateCoupon {
         \param rateSpread    an optional spread added to each of the underlying fixings.
         \param gearing       an optional multiplier for the final coupon rate.
     */
+    /*! Official five-argument form in
+        {@code ql/cashflows/multipleresetscoupon.hpp}: the defaults are
+        gearing 1, zero coupon and rate spreads, empty reference dates,
+        an empty day counter and an empty ex-coupon date. */
+    public MultipleResetsCoupon(final Date paymentDate,
+                                double nominal,
+                                final Schedule resetSchedule,
+                                int fixingDays,
+                                final IborIndex index) {
+        this(paymentDate, nominal, resetSchedule, fixingDays, index,
+                1.0, 0.0, 0.0, new Date(), new Date(),
+                new DayCounter(), new Date());
+    }
+
     public MultipleResetsCoupon(final Date paymentDate,
                                 double nominal,
                                 final Schedule resetSchedule,
