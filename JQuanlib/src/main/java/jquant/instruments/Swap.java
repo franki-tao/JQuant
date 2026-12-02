@@ -114,6 +114,15 @@ public class Swap extends Instrument {
         return legs_.get(j);
     }
 
+    /*! Official {@code Swap::payer(Size j)} in {@code ql/instruments/swap.hpp}:
+        returns true when the leg is a payer leg, i.e. when its sign is
+        negative. The official unsigned {@code Size} argument is mapped to
+        {@code int}, with an additional non-negative check required by Java. */
+    public boolean payer(int j) {
+        QL_REQUIRE(j >= 0 && j < legs_.size(), "leg # " + j + " doesn't exist!");
+        return payer_[j] < 0.0;
+    }
+
     public double legNPV(int j) {
         calculate();
         QL_REQUIRE(j >= 0 && j < legNPV_.length && !Double.isNaN(legNPV_[j]), "result not available");
