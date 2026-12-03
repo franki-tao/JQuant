@@ -14,8 +14,8 @@ import static jquant.math.MathUtils.QL_EPSILON;
 public class MfStateProcess extends StochasticProcess1D {
     private double reversion_;
     private boolean reversionZero_;
-    private final Array times_;
-    private final Array vols_;
+    private Array times_;
+    private Array vols_;
 
     public MfStateProcess(double reversion, final Array times, final Array vols) {
         reversion_ = reversion;
@@ -23,18 +23,34 @@ public class MfStateProcess extends StochasticProcess1D {
         vols_ = vols;
         if (reversion_ < QL_EPSILON && -reversion_ < QL_EPSILON)
             reversionZero_ = true;
-        QL_REQUIRE(times.size() == vols.size() - 1,
+        checkTimesVols();
+    }
+
+    public void setTimes(final Array times) {
+        times_ = times;
+        checkTimesVols();
+        notifyObservers();
+    }
+
+    public void setVols(final Array vols) {
+        vols_ = vols;
+        checkTimesVols();
+        notifyObservers();
+    }
+
+    private void checkTimesVols() {
+        QL_REQUIRE(times_.size() == vols_.size() - 1,
                 "number of volatilities ("
-                        + vols.size() + ") compared to number of times ("
+                        + vols_.size() + ") compared to number of times ("
                         + times_.size() + " must be bigger by one");
-        for (int i = 0; i < (times.size()) - 1; i++)
-            QL_REQUIRE(times.get(i) < times.get(i + 1), "times must be increasing ("
-                    + times.get(i) + "@" + i
-                    + " , " + times.get(i + 1)
+        for (int i = 0; i < (times_.size()) - 1; i++)
+            QL_REQUIRE(times_.get(i) < times_.get(i + 1), "times must be increasing ("
+                    + times_.get(i) + "@" + i
+                    + " , " + times_.get(i + 1)
                     + "@" + (i + 1) + ")");
-        for (int i = 0; i < vols.size(); i++)
-            QL_REQUIRE(vols.get(i) >= 0.0, "volatilities must be non negative ("
-                    + vols.get(i) + "@" + i + ")");
+        for (int i = 0; i < vols_.size(); i++)
+            QL_REQUIRE(vols_.get(i) >= 0.0, "volatilities must be non negative ("
+                    + vols_.get(i) + "@" + i + ")");
     }
 
     @Override

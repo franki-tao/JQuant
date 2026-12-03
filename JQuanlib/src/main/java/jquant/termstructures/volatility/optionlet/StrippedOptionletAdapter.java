@@ -1,8 +1,13 @@
 package jquant.termstructures.volatility.optionlet;
 
+import jquant.math.interpolations.CubicInterpolation;
 import jquant.math.interpolations.LinearInterpolation;
+import jquant.termstructures.SmileSection;
 import jquant.termstructures.volatility.Sarb;
+import jquant.termstructures.volatility.Sarb.VolatilityType;
 import jquant.time.Date;
+import jquant.time.DayCounter;
+import jquant.time.daycounters.Actual365Fixed;
 
 import java.util.List;
 
@@ -89,6 +94,22 @@ public class StrippedOptionletAdapter extends OptionletVolatilityStructure {
     }
 
     @Override
+    protected SmileSection smileSectionImpl(double t) {
+        double[] optionletStrikes =
+                toArray(optionletStripper_.optionletStrikes(0));
+        double[] stddevs = new double[optionletStrikes.length];
+        for (int i = 0; i < optionletStrikes.length; ++i)
+            stddevs[i] = volatilityImpl(t, optionletStrikes[i]) * Math.sqrt(t);
+        CubicInterpolation.BoundaryCondition bc =
+                optionletStrikes.length >= 4
+                        ? CubicInterpolation.BoundaryCondition.Lagrange
+                        : CubicInterpolation.BoundaryCondition.SecondDerivative;
+        return new CubicInterpolatedSmileSection(t, optionletStrikes, stddevs,
+                Double.NaN, new Actual365Fixed(), volatilityType(),
+                displacement(), bc);
+    }
+
+    @Override
     protected double volatilityImpl(double length, double strike) {
         calculate();
 
@@ -121,5 +142,67 @@ public class StrippedOptionletAdapter extends OptionletVolatilityStructure {
         for (int i = 0; i < values.size(); ++i)
             result[i] = values.get(i);
         return result;
+    }
+
+    /**
+     * The official adapter returns
+     * {@code InterpolatedSmileSection<Cubic>}; JQuant's
+     * {@link jquant.termstructures.volatility.InterpolatedSmileSection} is
+     * linear-only, so the cubic variant needed here is reproduced locally
+     * (plain standard deviations, cubic spline, clamped at zero volatility).
+     */
+    private static class CubicInterpolatedSmileSection extends SmileSection {
+
+        private final double exerciseTimeSquareRoot_;
+        private final double[] strikes_;
+        private final double[] vols_;
+        private final double atmLevel_;
+        private final CubicInterpolation interpolation_;
+
+        CubicInterpolatedSmileSection(double expiryTime,
+                                      double[] strikes,
+                                      double[] stdDevs,
+                                      double atmLevel,
+                                      DayCounter dc,
+                                      VolatilityType type,
+                                      double shift,
+                                      CubicInterpolation.BoundaryCondition bc) {
+            super(expiryTime, dc, type, shift);
+            exerciseTimeSquareRoot_ = Math.sqrt(exerciseTime());
+            strikes_ = strikes.clone();
+            vols_ = new double[stdDevs.length];
+            for (int i = 0; i < stdDevs.length; ++i)
+                vols_[i] = stdDevs[i] / exerciseTimeSquareRoot_;
+            atmLevel_ = atmLevel;
+            interpolation_ = new CubicInterpolation(strikes_, vols_,
+                    CubicInterpolation.DerivativeApprox.Spline, false,
+                    bc, 0.0, bc, 0.0);
+        }
+
+        @Override
+        public double minStrike() {
+            return strikes_[0];
+        }
+
+        @Override
+        public double maxStrike() {
+            return strikes_[strikes_.length - 1];
+        }
+
+        @Override
+        public double atmLevel() {
+            return atmLevel_;
+        }
+
+        @Override
+        protected double varianceImpl(double strike) {
+            double v = volatilityImpl(strike);
+            return v * v * exerciseTime();
+        }
+
+        @Override
+        protected double volatilityImpl(double strike) {
+            return Math.max(interpolation_.value(strike, true), 0.0);
+        }
     }
 }

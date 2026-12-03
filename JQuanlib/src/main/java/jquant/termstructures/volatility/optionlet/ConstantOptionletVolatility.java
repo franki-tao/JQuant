@@ -3,6 +3,8 @@ package jquant.termstructures.volatility.optionlet;
 import jquant.Handle;
 import jquant.Quote;
 import jquant.quotes.SimpleQuote;
+import jquant.termstructures.SmileSection;
+import jquant.termstructures.volatility.FlatSmileSection;
 import jquant.termstructures.volatility.Sarb.VolatilityType;
 import jquant.time.BusinessDayConvention;
 import jquant.time.Calendar;
@@ -136,6 +138,20 @@ public class ConstantOptionletVolatility extends OptionletVolatilityStructure {
     @Override
     public double displacement() {
         return displacement_;
+    }
+
+    // Official constantoptionletvol.cpp does not pass type_/displacement_ to
+    // FlatSmileSection here; the smile is unshifted lognormal regardless.
+    @Override
+    protected SmileSection smileSectionImpl(final Date d) {
+        double atmVol = volatility_.currentLink().value();
+        return new FlatSmileSection(d, atmVol, dayCounter(), referenceDate());
+    }
+
+    @Override
+    protected SmileSection smileSectionImpl(double optionTime) {
+        double atmVol = volatility_.currentLink().value();
+        return new FlatSmileSection(optionTime, atmVol, dayCounter());
     }
 
     @Override
