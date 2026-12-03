@@ -12,6 +12,12 @@ import jquant.cashflows.IborLeg;
 import jquant.cashflows.OvernightIndexedCoupon;
 import jquant.cashflows.OvernightLeg;
 import jquant.cashflows.RateAveraging;
+import jquant.cashflows.StubIborCoupon;
+import jquant.cashflows.StubIndexSelection;
+import jquant.indexes.Bkbm1M;
+import jquant.indexes.Bkbm3M;
+import jquant.indexes.Bkbm6M;
+import jquant.indexes.Currencies;
 import jquant.indexes.FedFunds;
 import jquant.indexes.IborIndex;
 import jquant.indexes.IndexManager;
@@ -20,6 +26,7 @@ import jquant.indexes.Sofr;
 import jquant.indexes.USDLibor;
 import jquant.instruments.Swap;
 import jquant.math.interpolations.impl.Linear;
+import jquant.math.interpolations.impl.LogLinear;
 import jquant.pricingengines.DiscountingMultiLegSwapEngine;
 import jquant.quotes.SimpleQuote;
 import jquant.termstructures.YieldTermStructure;
@@ -42,16 +49,17 @@ import jquant.time.Period;
 import jquant.time.Schedule;
 import jquant.time.TimeUnit;
 import jquant.time.TimeUtils;
+import jquant.time.calendars.NewZealand;
 import jquant.time.calendars.NullCalendar;
 import jquant.time.calendars.UnitedStates;
 import jquant.time.daycounters.Actual365Fixed;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -600,11 +608,343 @@ class BasisSwapRateHelpersTest {
         }
     }
 
-    @Disabled("JQuant does not yet provide StubIborCoupon, StubIndexSelection, "
-            + "Bkbm1M/Bkbm3M or the NewZealand calendar required by the official "
-            + "testOvernightIborStubIndexBootstrap")
+    private static void testIborIborBootstrap(boolean bootstrapBaseCurve, int paymentLag) {
+        // The official suite runs on the known-good global-fixture date.
+        Date saved = Settings.instance.evaluationDate().Date().copy();
+        Map<String, TimeSeries<Double>> histories = snapshotHistories();
+        Settings.instance.evaluationDate().equal(new Date(16, Month.SEPTEMBER, 2015));
+        try {
+            testIborIborBootstrapImpl(bootstrapBaseCurve, paymentLag);
+        } finally {
+            Settings.instance.evaluationDate().equal(saved);
+            restoreHistories(histories);
+        }
+    }
+
+    private static void testIborIborBootstrapImpl(boolean bootstrapBaseCurve, int paymentLag) {
+        BasisSwapQuote[] quotes = {
+                new BasisSwapQuote(1, TimeUnit.YEARS, 0.0010),
+                new BasisSwapQuote(2, TimeUnit.YEARS, 0.0012),
+                new BasisSwapQuote(3, TimeUnit.YEARS, 0.0015),
+                new BasisSwapQuote(5, TimeUnit.YEARS, 0.0015),
+                new BasisSwapQuote(8, TimeUnit.YEARS, 0.0018),
+                new BasisSwapQuote(10, TimeUnit.YEARS, 0.0020),
+                new BasisSwapQuote(15, TimeUnit.YEARS, 0.0021),
+                new BasisSwapQuote(20, TimeUnit.YEARS, 0.0021),
+        };
+
+        int settlementDays = 2;
+        Calendar calendar = new UnitedStates(UnitedStates.Market.GovernmentBond);
+        BusinessDayConvention convention = BusinessDayConvention.FOLLOWING;
+        boolean endOfMonth = false;
+
+        Handle<YieldTermStructure> knownForecastCurve =
+                new Handle<>(flatRate(0.01, new Actual365Fixed()), false);
+        Handle<YieldTermStructure> discountCurve =
+                new Handle<>(flatRate(0.005, new Actual365Fixed()), false);
+
+        IborIndex baseIndex;
+        IborIndex otherIndex;
+        if (bootstrapBaseCurve) {
+            baseIndex = new USDLibor(new Period(3, TimeUnit.MONTHS));
+            otherIndex = new USDLibor(new Period(6, TimeUnit.MONTHS), knownForecastCurve);
+        } else {
+            baseIndex = new USDLibor(new Period(3, TimeUnit.MONTHS), knownForecastCurve);
+            otherIndex = new USDLibor(new Period(6, TimeUnit.MONTHS));
+        }
+
+        List<RateHelper> helpers = new ArrayList<>();
+        for (BasisSwapQuote q : quotes) {
+            helpers.add(new IborIborBasisSwapRateHelper(
+                    quote(q.basis), new Period(q.n, q.units), settlementDays,
+                    calendar, convention, endOfMonth, baseIndex, otherIndex,
+                    discountCurve, bootstrapBaseCurve, Optional.empty(),
+                    DateGenerationRule.BACKWARD, paymentLag));
+        }
+
+        PiecewiseYieldCurve bootstrappedCurve = new PiecewiseYieldCurve(
+                referenceDate(calendar), helpers, new Actual365Fixed(),
+                BootstrapTraits.ZeroYield, new Linear());
+
+        Date today = Settings.instance.evaluationDate().Date();
+        Date spot = calendar.advance(today, settlementDays, TimeUnit.DAYS,
+                BusinessDayConvention.FOLLOWING, false);
+
+        if (bootstrapBaseCurve) {
+            baseIndex = new USDLibor(new Period(3, TimeUnit.MONTHS),
+                    new Handle<>(bootstrappedCurve, false));
+            otherIndex = new USDLibor(new Period(6, TimeUnit.MONTHS), knownForecastCurve);
+        } else {
+            baseIndex = new USDLibor(new Period(3, TimeUnit.MONTHS), knownForecastCurve);
+            otherIndex = new USDLibor(new Period(6, TimeUnit.MONTHS),
+                    new Handle<>(bootstrappedCurve, false));
+        }
+
+        for (BasisSwapQuote q : quotes) {
+            Date maturity = spot.add(new Period(q.n, q.units));
+
+            Schedule s1 = new MakeSchedule()
+                    .from(spot)
+                    .to(maturity)
+                    .withTenor(baseIndex.tenor())
+                    .withCalendar(calendar)
+                    .withConvention(convention)
+                    .withRule(DateGenerationRule.BACKWARD)
+                    .toSchedule();
+            List<jquant.CashFlow> leg1 = new IborLeg(s1, baseIndex)
+                    .withSpreads(q.basis)
+                    .withNotionals(100.0)
+                    .withPaymentLag(paymentLag)
+                    .leg();
+
+            Schedule s2 = new MakeSchedule()
+                    .from(spot)
+                    .to(maturity)
+                    .withTenor(otherIndex.tenor())
+                    .withCalendar(calendar)
+                    .withConvention(convention)
+                    .withRule(DateGenerationRule.BACKWARD)
+                    .toSchedule();
+            List<jquant.CashFlow> leg2 = new IborLeg(s2, otherIndex)
+                    .withNotionals(100.0)
+                    .withPaymentLag(paymentLag)
+                    .leg();
+
+            Swap swap = new Swap(leg1, leg2);
+            swap.setPricingEngine(new DiscountingMultiLegSwapEngine(discountCurve));
+
+            double npv = swap.NPV();
+            assertEquals(0.0, npv, 1e-8,
+                    "Failed to price fair " + q.n + "-year(s) swap: " + npv);
+        }
+    }
+
+    @Test
+    void testIborIborBaseCurveBootstrap() {
+        testIborIborBootstrap(true, 0);
+    }
+
+    @Test
+    void testIborIborOtherCurveBootstrap() {
+        testIborIborBootstrap(false, 0);
+    }
+
+    @Test
+    void testIborIborBootstrapWithPaymentLag() {
+        testIborIborBootstrap(true, 2);
+        testIborIborBootstrap(false, 2);
+    }
+
+    @Test
+    void testIborIborIndexedCouponOverride() {
+        boolean initiallyUsingAtParCoupons =
+                IborCoupon.Settings.instance().usingAtParCoupons();
+        Date saved = Settings.instance.evaluationDate().Date().copy();
+        Map<String, TimeSeries<Double>> histories = snapshotHistories();
+        try {
+            // spot is the last UK business day of the month, so the
+            // end-of-month rule of the index makes the two dates below differ
+            Settings.instance.evaluationDate().equal(new Date(27, Month.JANUARY, 2010));
+            Calendar calendar = new UnitedStates(UnitedStates.Market.GovernmentBond);
+            Handle<YieldTermStructure> curve =
+                    new Handle<>(flatRate(0.01, new Actual365Fixed()), false);
+            IborIndex baseIndex = new USDLibor(new Period(3, TimeUnit.MONTHS), curve);
+            IborIndex otherIndex = new USDLibor(new Period(6, TimeUnit.MONTHS), curve);
+            Handle<Quote> basis = quote(0.0010);
+
+            // each helper is built against the opposite global setting, so
+            // the checks below can only pass if the override wins
+            IborCoupon.Settings.instance().createAtParCoupons();
+            IborIborBasisSwapRateHelper indexedHelper =
+                    new IborIborBasisSwapRateHelper(
+                            basis, new Period(2, TimeUnit.YEARS), 2, calendar,
+                            BusinessDayConvention.FOLLOWING, false, baseIndex,
+                            otherIndex, curve, false, Optional.of(true),
+                            DateGenerationRule.BACKWARD, 0);
+
+            IborCoupon.Settings.instance().createIndexedCoupons();
+            IborIborBasisSwapRateHelper atParHelper =
+                    new IborIborBasisSwapRateHelper(
+                            basis, new Period(2, TimeUnit.YEARS), 2, calendar,
+                            BusinessDayConvention.FOLLOWING, false, baseIndex,
+                            otherIndex, curve, false, Optional.of(false),
+                            DateGenerationRule.BACKWARD, 0);
+
+            for (int i = 0; i < 2; ++i) {
+                IborCoupon indexedCoupon =
+                        (IborCoupon) indexedHelper.swap().leg(i).get(0);
+                IborCoupon atParCoupon =
+                        (IborCoupon) atParHelper.swap().leg(i).get(0);
+                assertTrue(TimeUtils.equals(indexedCoupon.fixingEndDate(),
+                        indexedCoupon.fixingMaturityDate()));
+                assertTrue(TimeUtils.neq(atParCoupon.fixingEndDate(),
+                        atParCoupon.fixingMaturityDate()));
+            }
+        } finally {
+            Settings.instance.evaluationDate().equal(saved);
+            if (initiallyUsingAtParCoupons)
+                IborCoupon.Settings.instance().createAtParCoupons();
+            else
+                IborCoupon.Settings.instance().createIndexedCoupons();
+            restoreHistories(histories);
+        }
+    }
+
+    @Test
+    void testIborIborStubIndexBootstrap() {
+        Calendar calendar = new NewZealand();
+
+        Handle<YieldTermStructure> shortForecastCurve =
+                new Handle<>(flatRate(0.02, new Actual365Fixed()), false);
+        Handle<YieldTermStructure> otherForecastCurve =
+                new Handle<>(flatRate(0.04, new Actual365Fixed()), false);
+        Handle<YieldTermStructure> discountCurve =
+                new Handle<>(flatRate(0.03, new Actual365Fixed()), false);
+
+        Bkbm1M bkbm1m = new Bkbm1M(shortForecastCurve);
+        Bkbm3M bkbm3m = new Bkbm3M(); // curve to be bootstrapped
+        Bkbm6M bkbm6m = new Bkbm6M(otherForecastCurve);
+
+        StubIndexSelection otherConfig = new StubIndexSelection(
+                StubIndexSelection.Convention.Interpolated, List.of(bkbm1m, bkbm6m));
+
+        List<RateHelper> helpers = new ArrayList<>();
+        double[] bases = {10e-4, 12e-4, 15e-4};
+        Period[] tenors = {
+                new Period(6, TimeUnit.MONTHS),
+                new Period(8, TimeUnit.MONTHS),
+                new Period(1, TimeUnit.YEARS)};
+        for (int i = 0; i < bases.length; ++i) {
+            helpers.add(new IborIborBasisSwapRateHelper(
+                    quote(bases[i]), tenors[i], 0, calendar,
+                    BusinessDayConvention.MODIFIED_FOLLOWING, false, bkbm3m,
+                    bkbm6m, discountCurve,
+                    true, // bootstrap the base (3M) curve; the 6M leg is exogenous
+                    Optional.of(true), DateGenerationRule.BACKWARD, 0,
+                    new StubIndexSelection(), otherConfig));
+        }
+
+        // the 8M helper's backward semiannual schedule has a broken front
+        // period on the exogenous 6M leg
+        IborIborBasisSwapRateHelper stubHelper =
+                (IborIborBasisSwapRateHelper) helpers.get(1);
+        StubIborCoupon stubCoupon =
+                (StubIborCoupon) stubHelper.swap().leg(1).get(0);
+
+        Date fixingDate = stubCoupon.fixingDate();
+        Date valueDate = stubCoupon.accrualStartDate();
+        Date target = stubCoupon.accrualEndDate();
+        Date shortMaturity = bkbm1m.maturityDate(valueDate);
+        Date longMaturity = bkbm6m.maturityDate(valueDate);
+        assertTrue(TimeUtils.less(shortMaturity, target));
+        assertTrue(TimeUtils.less(target, longMaturity));
+        double weight = (double) TimeUtils.substract(target, shortMaturity)
+                / (double) TimeUtils.substract(longMaturity, shortMaturity);
+        double expected = bkbm1m.fixing(fixingDate, false)
+                + (bkbm6m.fixing(fixingDate, false)
+                - bkbm1m.fixing(fixingDate, false)) * weight;
+        assertEquals(0.0, stubCoupon.indexFixing() - expected, 1e-14);
+
+        PiecewiseYieldCurve curve = new PiecewiseYieldCurve(
+                referenceDate(calendar), helpers, new Actual365Fixed(),
+                BootstrapTraits.ZeroYield, new Linear());
+        curve.discount(1.0);
+        for (RateHelper h : helpers)
+            assertEquals(h.quote().currentLink().value(), h.impliedQuote(), 1e-10);
+
+        // the selection is rejected on the leg whose curve is being bootstrapped
+        assertThrows(IllegalArgumentException.class, () ->
+                new IborIborBasisSwapRateHelper(
+                        quote(10e-4), new Period(8, TimeUnit.MONTHS), 0, calendar,
+                        BusinessDayConvention.MODIFIED_FOLLOWING, false, bkbm3m,
+                        bkbm6m, discountCurve, true, Optional.of(true),
+                        DateGenerationRule.BACKWARD, 0, otherConfig,
+                        new StubIndexSelection()));
+    }
+
     @Test
     void testOvernightIborStubIndexBootstrap() {
+        Date saved = Settings.instance.evaluationDate().Date().copy();
+        Map<String, TimeSeries<Double>> histories = snapshotHistories();
+        Settings.instance.evaluationDate().equal(new Date(16, Month.SEPTEMBER, 2015));
+        try {
+            Calendar calendar = new NewZealand();
+
+            Handle<YieldTermStructure> shortForecastCurve =
+                    new Handle<>(flatRate(0.02, new Actual365Fixed()), false);
+            Handle<YieldTermStructure> iborForecastCurve =
+                    new Handle<>(flatRate(0.04, new Actual365Fixed()), false);
+
+            OvernightIndex overnight = new OvernightIndex("Nzionia", 0,
+                    Currencies.nzd(), calendar, new Actual365Fixed());
+            Bkbm1M bkbm1m = new Bkbm1M(shortForecastCurve);
+            Bkbm3M bkbm3m = new Bkbm3M(iborForecastCurve);
+
+            StubIndexSelection stubIndexSelection = new StubIndexSelection(
+                    StubIndexSelection.Convention.Interpolated,
+                    List.of(bkbm1m, bkbm3m));
+
+            List<RateHelper> helpers = new ArrayList<>();
+            double[] bases = {10e-4, 12e-4, 15e-4};
+            Period[] tenors = {
+                    new Period(6, TimeUnit.MONTHS),
+                    new Period(8, TimeUnit.MONTHS),
+                    new Period(1, TimeUnit.YEARS)};
+            for (int i = 0; i < bases.length; ++i) {
+                helpers.add(new OvernightIborBasisSwapRateHelper(
+                        quote(bases[i]), tenors[i], 0, calendar,
+                        BusinessDayConvention.MODIFIED_FOLLOWING, false, overnight,
+                        bkbm3m, new Handle<>(null, false),
+                        true, // bootstrap the overnight curve; ibor is exogenous
+                        0, null, true, DateGenerationRule.BACKWARD,
+                        RateAveraging.Compound, false, false, stubIndexSelection));
+            }
+
+            // the 8M helper's backward quarterly ibor schedule has a broken
+            // front period
+            OvernightIborBasisSwapRateHelper stubHelper =
+                    (OvernightIborBasisSwapRateHelper) helpers.get(1);
+            StubIborCoupon stubCoupon =
+                    (StubIborCoupon) stubHelper.swap().leg(1).get(0);
+
+            Date fixingDate = stubCoupon.fixingDate();
+            Date valueDate = stubCoupon.accrualStartDate();
+            Date target = stubCoupon.accrualEndDate();
+            Date shortMaturity = bkbm1m.maturityDate(valueDate);
+            Date longMaturity = bkbm3m.maturityDate(valueDate);
+            assertTrue(TimeUtils.less(shortMaturity, target));
+            assertTrue(TimeUtils.less(target, longMaturity));
+            double weight = (double) TimeUtils.substract(target, shortMaturity)
+                    / (double) TimeUtils.substract(longMaturity, shortMaturity);
+            double expected = bkbm1m.fixing(fixingDate, false)
+                    + (bkbm3m.fixing(fixingDate, false)
+                    - bkbm1m.fixing(fixingDate, false)) * weight;
+            assertEquals(0.0, stubCoupon.indexFixing() - expected, 1e-14);
+
+            PiecewiseYieldCurve curve = new PiecewiseYieldCurve(
+                    referenceDate(calendar), helpers, new Actual365Fixed(),
+                    BootstrapTraits.Discount, new LogLinear());
+            curve.discount(1.0);
+            for (RateHelper h : helpers)
+                assertEquals(h.quote().currentLink().value(), h.impliedQuote(), 1e-10);
+
+            // the selection is rejected when the ibor forecast curve is the
+            // one being bootstrapped
+            OvernightIndex overnightWithCurve = new OvernightIndex("Nzionia", 0,
+                    Currencies.nzd(), calendar, new Actual365Fixed(),
+                    shortForecastCurve);
+            assertThrows(IllegalArgumentException.class, () ->
+                    new OvernightIborBasisSwapRateHelper(
+                            quote(10e-4), new Period(8, TimeUnit.MONTHS), 0,
+                            calendar, BusinessDayConvention.MODIFIED_FOLLOWING,
+                            false, overnightWithCurve, bkbm3m,
+                            new Handle<>(null, false), false, 0, null, true,
+                            DateGenerationRule.BACKWARD, RateAveraging.Compound,
+                            false, false, stubIndexSelection));
+        } finally {
+            Settings.instance.evaluationDate().equal(saved);
+            restoreHistories(histories);
+        }
     }
 
     @Test

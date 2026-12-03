@@ -34,7 +34,7 @@ import static jquant.math.CommonUtil.QL_REQUIRE;
  * builder api mirrors the official one.
  */
 public class MakeVanillaSwap {
-    private final Period swapTenor_;
+    private Period swapTenor_;
     private final IborIndex iborIndex_;
 
     private Double fixedRate_ = null;
@@ -91,7 +91,7 @@ public class MakeVanillaSwap {
 
     /** Builds the swap, as the official conversion operator. */
     public VanillaSwap makeSwap() {
-        QL_REQUIRE(TimeUtils.neq(effectiveDate_, new Date()) || settlementDays_ == null,
+        QL_REQUIRE(TimeUtils.equals(effectiveDate_, new Date()) || settlementDays_ == null,
                 "cannot set both an explicit effective date and settlement days; "
                         + "use one or the other");
 
@@ -147,12 +147,26 @@ public class MakeVanillaSwap {
                 int months = (12 * (int) TimeUtils.substract(endDate, startDate) + 182) / 365;
                 tenor = new Period(months, TimeUnit.MONTHS);
             }
-            // Only the currencies whose Java objects exist are handled; the
-            // official code also covers USD/CHF/SEK/GBP/JPY/AUD/HKD.
-            if (iborIndex_.currency().equals(Currencies.eur()))
+            // Official currency-dependent default tenor. HKD and THB are in
+            // the official table too, but JQuant has no Currency object for
+            // them and no official swap case uses them, so they fall through
+            // to the official failure message.
+            if (iborIndex_.currency().equals(Currencies.eur())
+                    || iborIndex_.currency().equals(Currencies.usd())
+                    || iborIndex_.currency().equals(Currencies.chf())
+                    || iborIndex_.currency().equals(Currencies.sek())
+                    || (iborIndex_.currency().equals(Currencies.gbp())
+                    && TimeUtils.leq(tenor, new Period(1, TimeUnit.YEARS))))
                 fixedTenor = new Period(1, TimeUnit.YEARS);
-            else if (iborIndex_.currency().equals(Currencies.usd()))
-                fixedTenor = new Period(1, TimeUnit.YEARS);
+            else if ((iborIndex_.currency().equals(Currencies.gbp())
+                    && TimeUtils.greater(tenor, new Period(1, TimeUnit.YEARS)))
+                    || iborIndex_.currency().equals(Currencies.jpy())
+                    || (iborIndex_.currency().equals(Currencies.aud())
+                    && TimeUtils.geq(tenor, new Period(4, TimeUnit.YEARS))))
+                fixedTenor = new Period(6, TimeUnit.MONTHS);
+            else if (iborIndex_.currency().equals(Currencies.aud())
+                    && TimeUtils.less(tenor, new Period(4, TimeUnit.YEARS)))
+                fixedTenor = new Period(3, TimeUnit.MONTHS);
             else
                 QL_FAIL("unknown fixed leg default tenor for " + iborIndex_.currency());
         }
@@ -170,8 +184,14 @@ public class MakeVanillaSwap {
         } else {
             if (iborIndex_.currency().equals(Currencies.usd()))
                 fixedDayCount = new Actual360();
-            else if (iborIndex_.currency().equals(Currencies.eur()))
+            else if (iborIndex_.currency().equals(Currencies.eur())
+                    || iborIndex_.currency().equals(Currencies.chf())
+                    || iborIndex_.currency().equals(Currencies.sek()))
                 fixedDayCount = new Thirty360(Thirty360.Convention.BondBasis);
+            else if (iborIndex_.currency().equals(Currencies.gbp())
+                    || iborIndex_.currency().equals(Currencies.jpy())
+                    || iborIndex_.currency().equals(Currencies.aud()))
+                fixedDayCount = new Actual365Fixed();
             else
                 QL_FAIL("unknown fixed leg day counter for " + iborIndex_.currency());
         }
@@ -253,6 +273,8 @@ public class MakeVanillaSwap {
 
     public MakeVanillaSwap withTerminationDate(Date terminationDate) {
         terminationDate_ = terminationDate;
+        if (TimeUtils.neq(terminationDate, new Date()))
+            swapTenor_ = new Period();
         return this;
     }
 

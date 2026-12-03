@@ -59,6 +59,12 @@ public class Libor extends IborIndex {
         return jointCalendar_.advance(valueDate, tenor(), businessDayConvention(), endOfMonth());
     }
 
+    @Override
+    public IborIndex clone(Handle<YieldTermStructure> h) {
+        return new Libor(familyName(), tenor(), fixingDays(), currency(),
+                financialCenterCalendar_, dayCounter(), h);
+    }
+
     public Calendar jointCalendar() {
         return jointCalendar_;
     }

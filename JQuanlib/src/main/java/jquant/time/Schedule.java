@@ -373,8 +373,9 @@ public class Schedule {
                         dates_.get(i).month(),
                         dates_.get(i).year()));
         else if (rule_.get() == THIRD_WEDNESDAY_INCLUSIVE)
-            for (Date date : dates_)
-                date = Date.nthWeekday(3, Weekday.WEDNESDAY, date.month(), date.year());
+            for (int i = 0; i < dates_.size(); ++i)
+                dates_.set(i, Date.nthWeekday(3, Weekday.WEDNESDAY,
+                        dates_.get(i).month(), dates_.get(i).year()));
 
         // first date not adjusted for old CDS schedules
         if (convention != BusinessDayConvention.UNADJUSTED && rule_.get() != OLD_CDS)

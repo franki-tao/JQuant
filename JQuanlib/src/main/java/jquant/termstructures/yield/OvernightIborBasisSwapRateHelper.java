@@ -10,6 +10,7 @@ import jquant.cashflows.IborLeg;
 import jquant.cashflows.OvernightIndexedCoupon;
 import jquant.cashflows.OvernightLeg;
 import jquant.cashflows.RateAveraging;
+import jquant.cashflows.StubIndexSelection;
 import jquant.indexes.IborIndex;
 import jquant.indexes.OvernightIndex;
 import jquant.instruments.Swap;
@@ -27,6 +28,7 @@ import jquant.time.Schedule;
 import jquant.time.TimeUnit;
 import jquant.time.TimeUtils;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -67,6 +69,7 @@ public class OvernightIborBasisSwapRateHelper extends RateHelper {
     private final RateAveraging averagingMethod_;
     private final boolean telescopicValueDates_;
     private final boolean basisOnIborLeg_;
+    private final StubIndexSelection iborStubIndexSelection_;
 
     private Swap swap_;
 
@@ -212,6 +215,31 @@ public class OvernightIborBasisSwapRateHelper extends RateHelper {
                                             RateAveraging averagingMethod,
                                             boolean telescopicValueDates,
                                             boolean basisOnIborLeg) {
+        this(basis, tenor, settlementDays, calendar, convention, endOfMonth,
+                baseIndex, otherIndex, discountHandle, bootstrapBaseCurve,
+                paymentLag, overnightPaymentFrequency, useIndexedCoupons, rule,
+                averagingMethod, telescopicValueDates, basisOnIborLeg,
+                new StubIndexSelection());
+    }
+
+    public OvernightIborBasisSwapRateHelper(Handle<Quote> basis,
+                                            Period tenor,
+                                            int settlementDays,
+                                            Calendar calendar,
+                                            BusinessDayConvention convention,
+                                            boolean endOfMonth,
+                                            OvernightIndex baseIndex,
+                                            IborIndex otherIndex,
+                                            Handle<YieldTermStructure> discountHandle,
+                                            boolean bootstrapBaseCurve,
+                                            int paymentLag,
+                                            Frequency overnightPaymentFrequency,
+                                            Boolean useIndexedCoupons,
+                                            DateGenerationRule rule,
+                                            RateAveraging averagingMethod,
+                                            boolean telescopicValueDates,
+                                            boolean basisOnIborLeg,
+                                            StubIndexSelection iborStubIndexSelection) {
         super(basis);
         QL_REQUIRE(baseIndex != null, "null base overnight index");
         QL_REQUIRE(otherIndex != null, "null other ibor index");
@@ -232,6 +260,14 @@ public class OvernightIborBasisSwapRateHelper extends RateHelper {
         averagingMethod_ = averagingMethod != null ? averagingMethod : RateAveraging.Compound;
         telescopicValueDates_ = telescopicValueDates;
         basisOnIborLeg_ = basisOnIborLeg;
+        iborStubIndexSelection_ = iborStubIndexSelection != null
+                ? iborStubIndexSelection : new StubIndexSelection();
+
+        // Stub candidates keep their own forwarding curves, so they cannot
+        // track the ibor curve if that is the one being bootstrapped.
+        QL_REQUIRE(bootstrapBaseCurve_ || iborStubIndexSelection_.empty(),
+                "stub index conventions are not supported on the leg "
+                        + "whose forecast curve is being bootstrapped");
 
         // We need to clone the index whose forecast curve we want to
         // bootstrap and copy the other one. The relinkable handle is empty
@@ -259,7 +295,11 @@ public class OvernightIborBasisSwapRateHelper extends RateHelper {
      */
     @Override
     public List<Observable> notificationObservables() {
-        return List.of(discountHandle_.get());
+        List<Observable> result = new ArrayList<>();
+        result.add(discountHandle_.get());
+        for (IborIndex candidate : iborStubIndexSelection_.indices())
+            result.add(candidate);
+        return result;
     }
 
     @Override
@@ -332,6 +372,7 @@ public class OvernightIborBasisSwapRateHelper extends RateHelper {
                 .withNotionals(100.0)
                 .withPaymentLag(paymentLag_)
                 .withIndexedCoupons(useIndexedCoupons_)
+                .withStubIndexSelection(iborStubIndexSelection_)
                 .leg();
         IborCoupon lastOtherCoupon = (IborCoupon) otherLeg.get(otherLeg.size() - 1);
 
