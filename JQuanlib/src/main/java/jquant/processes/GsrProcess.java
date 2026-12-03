@@ -16,6 +16,27 @@ public class GsrProcess extends ForwardMeasureProcess1D {
 
     public GsrProcess(final Array times,
                       final Array vols,
+                      final Array reversions) {
+        this(times, vols, reversions, 60.0, new Date(), null);
+    }
+
+    public GsrProcess(final Array times,
+                      final Array vols,
+                      final Array reversions,
+                      final double T) {
+        this(times, vols, reversions, T, new Date(), null);
+    }
+
+    public GsrProcess(final Array times,
+                      final Array vols,
+                      final Array reversions,
+                      final double T,
+                      final Date referenceDate) {
+        this(times, vols, reversions, T, referenceDate, null);
+    }
+
+    public GsrProcess(final Array times,
+                      final Array vols,
                       final Array reversions,
                       final double T,
                       final Date referenceDate,
@@ -74,8 +95,20 @@ public class GsrProcess extends ForwardMeasureProcess1D {
 
     @Override
     public void setForwardMeasureTime(double t) {
-        flushCache();
+        core_.setForwardMeasureTime(t); // keeps core T_ in sync; also flushes cache
         super.setForwardMeasureTime(t);
+    }
+
+    public void setTimes(final Array times) {
+        core_.setTimes(times);
+    }
+
+    public void setVols(final Array vols) {
+        core_.setVols(vols);
+    }
+
+    public void setReversions(final Array reversions) {
+        core_.setReversions(reversions);
     }
 
     public double sigma(double t) {

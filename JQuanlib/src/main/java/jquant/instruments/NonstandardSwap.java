@@ -5,6 +5,7 @@ import jquant.cashflows.FixedRateLeg;
 import jquant.cashflows.IborLeg;
 import jquant.cashflows.OvernightLeg;
 import jquant.cashflows.RateAveraging;
+import jquant.cashflows.Redemption;
 import jquant.indexes.IborIndex;
 import jquant.indexes.OvernightIndex;
 import jquant.time.BusinessDayConvention;
@@ -25,19 +26,16 @@ import static jquant.math.MathUtils.close;
  * Vanilla swap but possibly with period-dependent nominal and strike.
  *
  * <p>Port of QuantLib's {@code NonstandardSwap} in
- * {@code ql/instruments/nonstandardswap.{hpp,cpp}}, limited to the conversion
- * constructor and the {@code init()} common to all constructors. The official
- * conversion constructor takes a {@code FixedVsFloatingSwap}; in this port
- * {@code FixedVsFloatingSwap} is an interface implemented by
- * {@link VanillaSwap} and {@link OvernightIndexedSwap}, whose inspectors do not
- * expose payment lag, payment calendar, or per-coupon nominals. The conversion
- * constructor therefore takes the concrete {@link MultipleResetsSwap}, which
- * provides those inspectors, instead of adding them to the shared interface.
- *
- * <p>The official intermediate/final capital-exchange branches of
- * {@code init()} are omitted: the conversion constructor always sets both
- * flags to {@code false} (as in the official source), and this port has no
- * {@code Redemption} cash-flow type.
+ * {@code ql/instruments/nonstandardswap.{hpp,cpp}}: the two official value
+ * constructors with scalar and vector gearing/spreads, including the
+ * intermediate and final capital-exchange branches of {@code init()}, plus
+ * the conversion constructor. The official conversion constructor takes a
+ * {@code FixedVsFloatingSwap}; in this port {@code FixedVsFloatingSwap} is an
+ * interface implemented by {@link VanillaSwap} and
+ * {@link OvernightIndexedSwap}, whose inspectors do not expose payment lag,
+ * payment calendar, or per-coupon nominals. A concrete conversion constructor
+ * therefore takes {@link MultipleResetsSwap}, which provides those
+ * inspectors, instead of adding them to the shared interface.
  *
  * <p>https://github.com/lballabio/QuantLib/blob/master/ql/instruments/nonstandardswap.hpp
  * <p>https://github.com/lballabio/QuantLib/blob/master/ql/instruments/nonstandardswap.cpp
@@ -58,6 +56,8 @@ public class NonstandardSwap extends Swap {
     private final BusinessDayConvention paymentConvention_;
     private final int paymentLag_;
     private final Calendar paymentCalendar_;
+    private final boolean intermediateCapitalExchange_;
+    private final boolean finalCapitalExchange_;
 
     // Overnight-index options. The official conversion constructor copies
     // these from an OvernightIndexedSwap; a MultipleResetsSwap keeps the
@@ -94,6 +94,8 @@ public class NonstandardSwap extends Swap {
         paymentConvention_ = fromVanilla.paymentConvention();
         paymentLag_ = fromVanilla.paymentLag();
         paymentCalendar_ = fromVanilla.paymentCalendar();
+        intermediateCapitalExchange_ = false;
+        finalCapitalExchange_ = false;
 
         // Standard legs repeat the last notional when the input vector is shorter.
         resize(fixedNominal_, fromVanilla.fixedLeg().size());
@@ -128,6 +130,8 @@ public class NonstandardSwap extends Swap {
         paymentConvention_ = fromVanilla.paymentConvention();
         paymentLag_ = fromVanilla.paymentLag();
         paymentCalendar_ = fromVanilla.paymentCalendar();
+        intermediateCapitalExchange_ = false;
+        finalCapitalExchange_ = false;
 
         // Standard legs repeat the last notional when the input vector is shorter.
         resize(fixedNominal_, fromVanilla.fixedLeg().size());
@@ -142,6 +146,115 @@ public class NonstandardSwap extends Swap {
         }
 
         init();
+    }
+
+    /**
+     * Official value constructor with scalar gearing and spread.
+     * {@code std::optional<BusinessDayConvention>} is mapped to a nullable
+     * argument; {@code std::nullopt} means the floating schedule's business
+     * day convention. A null calendar stands for the official empty
+     * {@code Calendar()}.
+     */
+    public NonstandardSwap(final Swap.Type type,
+                           final List<Double> fixedNominal,
+                           final List<Double> floatingNominal,
+                           final Schedule fixedSchedule,
+                           final List<Double> fixedRate,
+                           final DayCounter fixedDayCount,
+                           final Schedule floatingSchedule,
+                           final IborIndex iborIndex,
+                           final double gearing,
+                           final double spread,
+                           final DayCounter floatingDayCount,
+                           final boolean intermediateCapitalExchange,
+                           final boolean finalCapitalExchange,
+                           final BusinessDayConvention paymentConvention,
+                           final int paymentLag,
+                           final Calendar paymentCalendar) {
+        super(2);
+
+        type_ = type;
+        fixedNominal_ = new ArrayList<>(fixedNominal);
+        floatingNominal_ = new ArrayList<>(floatingNominal);
+        fixedSchedule_ = fixedSchedule;
+        fixedRate_ = new ArrayList<>(fixedRate);
+        fixedDayCount_ = fixedDayCount;
+        floatingSchedule_ = floatingSchedule;
+        iborIndex_ = iborIndex;
+        spread_ = new ArrayList<>(Collections.<Double>nCopies(
+                floatingNominal.size(), spread));
+        gearing_ = new ArrayList<>(Collections.<Double>nCopies(
+                floatingNominal.size(), gearing));
+        singleSpreadAndGearing_ = true;
+        floatingDayCount_ = floatingDayCount;
+        paymentConvention_ = paymentConvention != null
+                ? paymentConvention : floatingSchedule.businessDayConvention();
+        paymentLag_ = paymentLag;
+        paymentCalendar_ = paymentCalendar;
+        intermediateCapitalExchange_ = intermediateCapitalExchange;
+        finalCapitalExchange_ = finalCapitalExchange;
+
+        init();
+    }
+
+    /** Official value constructor with vector gearing and spreads. */
+    public NonstandardSwap(final Swap.Type type,
+                           final List<Double> fixedNominal,
+                           final List<Double> floatingNominal,
+                           final Schedule fixedSchedule,
+                           final List<Double> fixedRate,
+                           final DayCounter fixedDayCount,
+                           final Schedule floatingSchedule,
+                           final IborIndex iborIndex,
+                           final List<Double> gearing,
+                           final List<Double> spread,
+                           final DayCounter floatingDayCount,
+                           final boolean intermediateCapitalExchange,
+                           final boolean finalCapitalExchange,
+                           final BusinessDayConvention paymentConvention,
+                           final int paymentLag,
+                           final Calendar paymentCalendar) {
+        super(2);
+
+        type_ = type;
+        fixedNominal_ = new ArrayList<>(fixedNominal);
+        floatingNominal_ = new ArrayList<>(floatingNominal);
+        fixedSchedule_ = fixedSchedule;
+        fixedRate_ = new ArrayList<>(fixedRate);
+        fixedDayCount_ = fixedDayCount;
+        floatingSchedule_ = floatingSchedule;
+        iborIndex_ = iborIndex;
+        spread_ = new ArrayList<>(spread);
+        gearing_ = new ArrayList<>(gearing);
+        singleSpreadAndGearing_ = false;
+        floatingDayCount_ = floatingDayCount;
+        paymentConvention_ = paymentConvention != null
+                ? paymentConvention : floatingSchedule.businessDayConvention();
+        paymentLag_ = paymentLag;
+        paymentCalendar_ = paymentCalendar;
+        intermediateCapitalExchange_ = intermediateCapitalExchange;
+        finalCapitalExchange_ = finalCapitalExchange;
+
+        init();
+    }
+
+    /** Convenience overload: no capital exchange and official defaults for
+        the payment convention (floating schedule's), lag (0) and calendar
+        (empty). */
+    public NonstandardSwap(final Swap.Type type,
+                           final List<Double> fixedNominal,
+                           final List<Double> floatingNominal,
+                           final Schedule fixedSchedule,
+                           final List<Double> fixedRate,
+                           final DayCounter fixedDayCount,
+                           final Schedule floatingSchedule,
+                           final IborIndex iborIndex,
+                           final List<Double> gearing,
+                           final List<Double> spread,
+                           final DayCounter floatingDayCount) {
+        this(type, fixedNominal, floatingNominal, fixedSchedule, fixedRate,
+                fixedDayCount, floatingSchedule, iborIndex, gearing, spread,
+                floatingDayCount, false, false, null, 0, null);
     }
 
     private static void resize(final List<Double> values, int size) {
@@ -228,6 +341,40 @@ public class NonstandardSwap extends Swap {
                     .withSpreads(spread_)
                     .withGearings(gearing_)
                     .leg());
+        }
+
+        if (intermediateCapitalExchange_) {
+            for (int i = 0; i < legs_.get(0).size() - 1; i++) {
+                double cap = fixedNominal_.get(i) - fixedNominal_.get(i + 1);
+                if (!close(cap, 0.0)) {
+                    legs_.get(0).add(i + 1, new Redemption(
+                            cap, legs_.get(0).get(i).date()));
+                    fixedNominal_.add(i + 1, fixedNominal_.get(i));
+                    fixedRate_.add(i + 1, 0.0);
+                    i++;
+                }
+            }
+            for (int i = 0; i < legs_.get(1).size() - 1; i++) {
+                double cap = floatingNominal_.get(i) - floatingNominal_.get(i + 1);
+                if (!close(cap, 0.0)) {
+                    legs_.get(1).add(i + 1, new Redemption(
+                            cap, legs_.get(1).get(i).date()));
+                    floatingNominal_.add(i + 1, floatingNominal_.get(i));
+                    i++;
+                }
+            }
+        }
+
+        if (finalCapitalExchange_) {
+            final int fixedLast = legs_.get(0).size() - 1;
+            legs_.get(0).add(new Redemption(fixedNominal_.get(fixedLast),
+                    legs_.get(0).get(fixedLast).date()));
+            fixedNominal_.add(fixedNominal_.get(fixedNominal_.size() - 1));
+            fixedRate_.add(0.0);
+            final int floatingLast = legs_.get(1).size() - 1;
+            legs_.get(1).add(new Redemption(floatingNominal_.get(floatingLast),
+                    legs_.get(1).get(floatingLast).date()));
+            floatingNominal_.add(floatingNominal_.get(floatingNominal_.size() - 1));
         }
 
         for (CashFlow cashflow : legs_.get(1))
