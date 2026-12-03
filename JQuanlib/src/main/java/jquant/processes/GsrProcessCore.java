@@ -33,20 +33,6 @@ public class GsrProcessCore {
         T_ = T;
         revZero_ = CommonUtil.ArrayInit(reversions.size(), false);
 
-        QL_REQUIRE(times.size() == vols.size() - 1,
-                "number of volatilities ("
-                        + vols.size() + ") compared to number of times ("
-                        + times_.size() + " must be bigger by one");
-        QL_REQUIRE(times.size() == reversions.size() - 1 || reversions.size() == 1,
-                "number of reversions ("
-                        + vols.size() + ") compared to number of times ("
-                        + times_.size() + " must be bigger by one, or exactly " +
-                        "1 reversion must be given");
-        for (int i = 0; i < times.size() - 1; i++)
-            QL_REQUIRE(times.get(i) < times.get(i + 1), "times must be increasing ("
-                    + times.get(i) + "@" + i + " , "
-                    + times.get(i + 1) + "@" + i + 1
-                    + ")");
         cache1_ = new HashMap<>();
         cache2a_ = new HashMap<>();
         cache2b_ = new HashMap<>();
@@ -54,6 +40,49 @@ public class GsrProcessCore {
         cache4_ = new HashMap<>();
         cache5_ = new HashMap<>();
         flushCache();
+        checkTimesVolsReversions();
+    }
+
+    public void setTimes(final Array times) {
+        times_ = times;
+        checkTimesVolsReversions();
+    }
+
+    public void setVols(final Array vols) {
+        vols_ = vols;
+        checkTimesVolsReversions();
+    }
+
+    public void setReversions(final Array reversions) {
+        reversions_ = reversions;
+        checkTimesVolsReversions();
+    }
+
+    public void setForwardMeasureTime(final double T) {
+        QL_REQUIRE(times_.empty() || T >= times_.back(),
+                "forward measure time (" + T
+                        + ") must be greater than or equal to the last "
+                        + "vol/reversion pillar time (" + times_.back() + ")");
+        T_ = T;
+        flushCache();
+    }
+
+    public void checkTimesVolsReversions() {
+        QL_REQUIRE(times_.size() == vols_.size() - 1,
+                "number of volatilities ("
+                        + vols_.size() + ") compared to number of times ("
+                        + times_.size() + " must be bigger by one");
+        // official message prints the number of volatilities here (typo kept)
+        QL_REQUIRE(times_.size() == reversions_.size() - 1 || reversions_.size() == 1,
+                "number of reversions ("
+                        + vols_.size() + ") compared to number of times ("
+                        + times_.size() + " must be bigger by one, or exactly " +
+                        "1 reversion must be given");
+        for (int i = 0; i < times_.size() - 1; i++)
+            QL_REQUIRE(times_.get(i) < times_.get(i + 1), "times must be increasing ("
+                    + times_.get(i) + "@" + i + " , "
+                    + times_.get(i + 1) + "@" + i + 1
+                    + ")");
     }
 
     // conditional expectation, x0 dependent part
