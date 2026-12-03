@@ -6,6 +6,7 @@ import jquant.math.interpolations.LinearInterpolation;
 import jquant.quotes.SimpleQuote;
 import jquant.termstructures.SmileSection;
 import jquant.termstructures.volatility.Sarb.VolatilityType;
+import jquant.time.Date;
 import jquant.time.DayCounter;
 import jquant.time.daycounters.Actual365Fixed;
 
@@ -25,9 +26,10 @@ import static jquant.termstructures.volatility.Sarb.VolatilityType.ShiftedLognor
  * (or the handles holding them) are only turned into volatilities and the
  * interpolation is only updated when a value is requested.
  *
- * <p>The official class also offers date-based constructors. They are not
- * needed by the cube and are omitted here; only the time-based paths, which
- * the cube uses, are ported.
+ * <p>Both the time-based and the date-based official constructors are
+ * ported. The date-based ones call the {@link SmileSection} date constructor,
+ * so an empty reference date means the global evaluation date. Dates are
+ * copied because Java {@link Date} instances are mutable.
  *
  * <p>https://github.com/lballabio/QuantLib/blob/master/ql/termstructures/volatility/interpolatedsmilesection.hpp
  */
@@ -91,6 +93,71 @@ public class InterpolatedSmileSection extends SmileSection {
     }
 
     /**
+     * Date-based section from plain standard deviations and an ATM level.
+     * Official defaults: empty reference date (floating evaluation date),
+     * lognormal, no shift, no flat strike extrapolation.
+     */
+    public InterpolatedSmileSection(Date d,
+                                    double[] strikes,
+                                    double[] stdDevs,
+                                    double atmLevel,
+                                    DayCounter dc) {
+        this(d, strikes, stdDevs, atmLevel, dc, new Date(),
+                ShiftedLognormal, 0.0, false);
+    }
+
+    /** Date-based section with an explicit reference date. */
+    public InterpolatedSmileSection(Date d,
+                                    double[] strikes,
+                                    double[] stdDevs,
+                                    double atmLevel,
+                                    DayCounter dc,
+                                    Date referenceDate) {
+        this(d, strikes, stdDevs, atmLevel, dc, referenceDate,
+                ShiftedLognormal, 0.0, false);
+    }
+
+    /** Date-based section with default flat strike extrapolation. */
+    public InterpolatedSmileSection(Date d,
+                                    double[] strikes,
+                                    double[] stdDevs,
+                                    double atmLevel,
+                                    DayCounter dc,
+                                    Date referenceDate,
+                                    VolatilityType type,
+                                    double shift) {
+        this(d, strikes, stdDevs, atmLevel, dc, referenceDate, type, shift,
+                false);
+    }
+
+    /** Full official date-based constructor. */
+    public InterpolatedSmileSection(Date d,
+                                    double[] strikes,
+                                    double[] stdDevs,
+                                    double atmLevel,
+                                    DayCounter dc,
+                                    Date referenceDate,
+                                    VolatilityType type,
+                                    double shift,
+                                    boolean flatStrikeExtrapolation) {
+        super(d == null ? new Date() : d.copy(), dc,
+                referenceDate == null ? new Date() : referenceDate.copy(),
+                type, shift);
+        exerciseTimeSquareRoot_ = Math.sqrt(exerciseTime());
+        strikes_ = strikes.clone();
+        stdDevHandles_ = new ArrayList<>(stdDevs.length);
+        vols_ = new double[stdDevs.length];
+        for (double stdDev : stdDevs)
+            stdDevHandles_.add(new Handle<>(
+                    new SimpleQuote(stdDev), true));
+        atmLevel_ = new Handle<>(new SimpleQuote(atmLevel), true);
+        flatStrikeExtrapolation_ = flatStrikeExtrapolation;
+
+        checkStrikes();
+        interpolation_ = new LinearInterpolation(strikes_, vols_);
+    }
+
+    /**
      * Time-based section from standard-deviation handles and an ATM-level
      * handle. Registers with both sets of handles, as official.
      */
@@ -128,6 +195,71 @@ public class InterpolatedSmileSection extends SmileSection {
                                     double shift) {
         this(expiryTime, strikes, stdDevHandles, atmLevel, dc, type, shift,
                 false);
+    }
+
+    /**
+     * Date-based section from standard-deviation handles and an ATM-level
+     * handle. Registers with both sets of handles, as official.
+     */
+    public InterpolatedSmileSection(Date d,
+                                    double[] strikes,
+                                    List<Handle<Quote>> stdDevHandles,
+                                    Handle<Quote> atmLevel,
+                                    DayCounter dc) {
+        this(d, strikes, stdDevHandles, atmLevel, dc, new Date(),
+                ShiftedLognormal, 0.0, false);
+    }
+
+    /** Date-based handle section with an explicit reference date. */
+    public InterpolatedSmileSection(Date d,
+                                    double[] strikes,
+                                    List<Handle<Quote>> stdDevHandles,
+                                    Handle<Quote> atmLevel,
+                                    DayCounter dc,
+                                    Date referenceDate) {
+        this(d, strikes, stdDevHandles, atmLevel, dc, referenceDate,
+                ShiftedLognormal, 0.0, false);
+    }
+
+    /** Date-based handle section with default flat strike extrapolation. */
+    public InterpolatedSmileSection(Date d,
+                                    double[] strikes,
+                                    List<Handle<Quote>> stdDevHandles,
+                                    Handle<Quote> atmLevel,
+                                    DayCounter dc,
+                                    Date referenceDate,
+                                    VolatilityType type,
+                                    double shift) {
+        this(d, strikes, stdDevHandles, atmLevel, dc, referenceDate, type,
+                shift, false);
+    }
+
+    /** Full official date-based handle constructor. */
+    public InterpolatedSmileSection(Date d,
+                                    double[] strikes,
+                                    List<Handle<Quote>> stdDevHandles,
+                                    Handle<Quote> atmLevel,
+                                    DayCounter dc,
+                                    Date referenceDate,
+                                    VolatilityType type,
+                                    double shift,
+                                    boolean flatStrikeExtrapolation) {
+        super(d == null ? new Date() : d.copy(), dc,
+                referenceDate == null ? new Date() : referenceDate.copy(),
+                type, shift);
+        exerciseTimeSquareRoot_ = Math.sqrt(exerciseTime());
+        strikes_ = strikes.clone();
+        stdDevHandles_ = new ArrayList<>(stdDevHandles);
+        vols_ = new double[stdDevHandles_.size()];
+        atmLevel_ = atmLevel;
+        flatStrikeExtrapolation_ = flatStrikeExtrapolation;
+
+        for (Handle<Quote> stdDevHandle : stdDevHandles_)
+            registerWith(stdDevHandle.get());
+        registerWith(atmLevel_.get());
+
+        checkStrikes();
+        interpolation_ = new LinearInterpolation(strikes_, vols_);
     }
 
     @Override
