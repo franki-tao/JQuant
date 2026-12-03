@@ -60,6 +60,13 @@ public class PiecewiseYieldCurve extends YieldTermStructure
     private boolean loopRequired;
     private boolean stale_ = false;
     private boolean bootstrapping_ = false;
+    /** LazyObject::calculated_, mirrored for the notification policy. */
+    private boolean calculated_ = false;
+    /**
+     * LazyObject::alwaysForward_. QuantLib's official non-fast build default
+     * is {@code true}; {@link #forwardFirstNotificationOnly()} turns it off.
+     */
+    private boolean alwaysForward_ = true;
 
     public PiecewiseYieldCurve(Date referenceDate,
                                List<RateHelper> instruments,
@@ -358,7 +365,25 @@ public class PiecewiseYieldCurve extends YieldTermStructure
      * bootstrap while the joint multi-curve solve is running.
      */
     void setCalculated(boolean calculated) {
+        calculated_ = calculated;
         stale_ = !calculated;
+    }
+
+    /**
+     * Official {@code LazyObject::forwardFirstNotificationOnly()}: forward
+     * only the first notification received, then stay quiet until the curve
+     * is recalculated.
+     */
+    public void forwardFirstNotificationOnly() {
+        alwaysForward_ = false;
+    }
+
+    /**
+     * Official {@code LazyObject::alwaysForwardNotifications()}: forward every
+     * notification, which is the default in the non-fast build.
+     */
+    public void alwaysForwardNotifications() {
+        alwaysForward_ = true;
     }
 
     /** Re-run a deferred bootstrap if the curve is stale. */
@@ -369,9 +394,20 @@ public class PiecewiseYieldCurve extends YieldTermStructure
 
     @Override
     public void update() {
-        // Quote changed. Rebuild on the next discount, and tell instruments
-        // now so a cached NPV is not reused.
+        // PiecewiseYieldCurve::update(): LazyObject::update() dispatches
+        // notifications only if the curve is calculated (or the curve was
+        // switched to always-forward notifications); TermStructure::update()
+        // would always notify, so its notification part is deliberately not
+        // used here.
+        boolean forward = calculated_ || alwaysForward_;
+        if (forward)
+            calculated_ = false;
+        // Rebuild on the next discount, and tell instruments now so a cached
+        // NPV is not reused.
         stale_ = true;
+        // TermStructure::update() update part.
+        if (moving_)
+            updated_ = false;
         if (baseCurve_ != null && !baseCurve_.empty()) {
             // RelativeDerivedYieldTermStructure::setupExtrapolation
             if (baseCurve_.currentLink().allowsExtrapolation())
@@ -379,7 +415,8 @@ public class PiecewiseYieldCurve extends YieldTermStructure
             else
                 disableExtrapolation();
         }
-        super.update();
+        if (forward)
+            notifyObservers();
     }
 
     public List<Date> dates() {
@@ -509,6 +546,7 @@ public class PiecewiseYieldCurve extends YieldTermStructure
             else
                 bootstrapPillars();
             stale_ = false;
+            calculated_ = true;
         } finally {
             bootstrapping_ = false;
         }
@@ -575,7 +613,7 @@ public class PiecewiseYieldCurve extends YieldTermStructure
             if (loopRequired && validData)
                 previous = data_.clone();
             for (int i = 1, j = firstAlive; j < instruments_.size(); ++i, ++j)
-                solvePillar(i, j, validData);
+                solvePillar(i, j, validData, iteration);
             // The first global pass may have used a prefix or a linear stand-in.
             // Later passes update the cubic built on the live discount vector.
             if (interpolator_.global() && firstPass) {
@@ -606,7 +644,7 @@ public class PiecewiseYieldCurve extends YieldTermStructure
         }
     }
 
-    private void solvePillar(int i, int j, boolean validData) {
+    private void solvePillar(int i, int j, boolean validData, int iteration) {
         Double minOverride = iterativeBootstrap_ != null ? iterativeBootstrap_.minValue() : null;
         Double maxOverride = iterativeBootstrap_ != null ? iterativeBootstrap_.maxValue() : null;
         double min = minOverride != null
@@ -661,13 +699,35 @@ public class PiecewiseYieldCurve extends YieldTermStructure
                     refreshInterpolation(node, validData);
                     return;
                 }
-                QL_FAIL("failed at alive instrument " + i
-                        + ", pillar " + helper.pillarDate()
+                QL_FAIL(ordinal(iteration) + " iteration: failed at "
+                        + ordinal(i) + " alive instrument, pillar "
+                        + helper.pillarDate()
                         + ", maturity " + helper.maturityDate()
                         + ", reference date " + dates_.get(0)
                         + ": " + e.getMessage());
             }
         }
+    }
+
+    /** {@code io::ordinal}: 1st, 2nd, 3rd, 4th, ... */
+    static String ordinal(int n) {
+        switch (n % 10) {
+            case 1:
+                if (n % 100 != 11)
+                    return n + "st";
+                break;
+            case 2:
+                if (n % 100 != 12)
+                    return n + "nd";
+                break;
+            case 3:
+                if (n % 100 != 13)
+                    return n + "rd";
+                break;
+            default:
+                break;
+        }
+        return n + "th";
     }
 
     /**

@@ -49,7 +49,7 @@ import static jquant.math.CommonUtil.QL_REQUIRE;
  *
  * <p>https://github.com/lballabio/QuantLib/blob/master/ql/termstructures/yield/ratehelpers.cpp
  */
-public class SwapRateHelper extends RateHelper {
+public class SwapRateHelper extends RelativeDateRateHelper {
     public enum Pillar { MaturityDate, LastRelevantDate, CustomDate }
 
     private final Period tenor_;
@@ -226,7 +226,7 @@ public class SwapRateHelper extends RateHelper {
                           Optional<Boolean> useIndexedCoupons,
                           Optional<BusinessDayConvention> floatConvention,
                           FloatingRateCouponPricer couponPricer) {
-        super(rate);
+        super(rate, false);
         QL_REQUIRE(iborIndex != null, "null ibor index");
         QL_REQUIRE(fixedFrequency != Frequency.ONCE,
                 "fixedFrequency == Once is not supported when passing explicit "
@@ -280,6 +280,10 @@ public class SwapRateHelper extends RateHelper {
         // relinkable handle must not register as an observer (it would create
         // a notification cycle while bootstrapping).
         iborIndex_ = iborIndex.clone(termStructureHandle_);
+        // We want to be notified of changes of fixings, but we don't want
+        // notifications from the relinkable handle (they would interfere with
+        // bootstrapping).
+        iborIndex_.unregisterWith(termStructureHandle_.get());
         pillarDate_ = customPillarDate_;
         initializeDates();
     }
@@ -301,6 +305,20 @@ public class SwapRateHelper extends RateHelper {
         List<Quote> result = new ArrayList<>(super.notifications());
         if (!spread_.empty())
             result.add(spread_.getValue());
+        return result;
+    }
+
+    @Override
+    public List<jquant.patterns.Observable> notificationObservables() {
+        // The evaluation date (from RelativeDateRateHelper) rebuilds the
+        // swap dates; the cloned index forwards fixing changes. Registering
+        // with the cloned index is the exact equivalent of the official
+        // helper's registerWith(iborIndex_).
+        List<jquant.patterns.Observable> result =
+                new ArrayList<>(super.notificationObservables());
+        result.add(iborIndex_);
+        if (!discountHandle_.empty())
+            result.add(discountHandle_.get());
         return result;
     }
 
@@ -330,7 +348,8 @@ public class SwapRateHelper extends RateHelper {
         return totNPV / (swap_.fixedLegBPS() / basisPoint);
     }
 
-    private void initializeDates() {
+    @Override
+    protected void initializeDates() {
         Date start;
         boolean explicitStart = TimeUtils.neq(startDate_, new Date());
         if (explicitStart) {
