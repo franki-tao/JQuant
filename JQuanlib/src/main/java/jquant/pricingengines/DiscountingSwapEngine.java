@@ -138,7 +138,6 @@ public class DiscountingSwapEngine implements PricingEngine, Observer {
                 annuity += nominal * arguments_.fixedYearFractions.get(i) * df;
             }
         }
-        QL_REQUIRE(annuity != 0.0, "null fixed annuity");
         double floating = 0.0;
         double floatingAnnuity = 0.0;
         for (int i = 0; i < arguments_.floatingLeg.size(); i++) {
@@ -153,7 +152,9 @@ public class DiscountingSwapEngine implements PricingEngine, Observer {
         }
         double fixed = arguments_.fixedRate * annuity;
         double basisPoint = 1.0e-4;
-        results_.fairRate = floating / annuity;
+        // A zero fixed annuity is a valid zero-BPS result (the official
+        // FixedVsFloatingSwap leaves its fair rate unavailable in that case).
+        results_.fairRate = annuity != 0.0 ? floating / annuity : Double.NaN;
         results_.fixedLegNpv = -arguments_.payerSign * fixed;
         results_.floatingLegNpv = arguments_.payerSign * floating;
         results_.fixedLegBPS = -arguments_.payerSign * basisPoint * annuity;

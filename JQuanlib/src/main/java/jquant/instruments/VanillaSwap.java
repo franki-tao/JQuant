@@ -15,7 +15,6 @@ import jquant.time.Date;
 import jquant.time.DayCounter;
 import jquant.time.Schedule;
 import jquant.time.TimeUnit;
-import jquant.time.TimeUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -49,6 +48,7 @@ public class VanillaSwap extends Instrument implements FixedVsFloatingSwap {
     private final List<CashFlow> fixedLeg_;
     private final List<CashFlow> floatingLeg_;
     private double fairRate_ = Double.NaN;
+    private double fairSpread_ = Double.NaN;
     private double fixedLegNpv_ = Double.NaN;
     private double floatingLegNpv_ = Double.NaN;
     private double fixedLegBps_ = Double.NaN;
@@ -129,6 +129,11 @@ public class VanillaSwap extends Instrument implements FixedVsFloatingSwap {
 
     public Type type() {
         return type_;
+    }
+
+    /** Official {@code Swap::numberOfLegs()}: a vanilla swap has two legs. */
+    public int numberOfLegs() {
+        return 2;
     }
 
     /** Official {@code FixedVsFloatingSwap::type()} view of this swap. */
@@ -220,8 +225,14 @@ public class VanillaSwap extends Instrument implements FixedVsFloatingSwap {
 
     public double fairRate() {
         calculate();
-        QL_REQUIRE(!Double.isNaN(fairRate_), "fair rate not provided");
+        QL_REQUIRE(!Double.isNaN(fairRate_), "result not available");
         return fairRate_;
+    }
+
+    public double fairSpread() {
+        calculate();
+        QL_REQUIRE(!Double.isNaN(fairSpread_), "result not available");
+        return fairSpread_;
     }
 
     public double fixedLegNPV() {
@@ -244,12 +255,41 @@ public class VanillaSwap extends Instrument implements FixedVsFloatingSwap {
         return floatingLegBps_;
     }
 
+    /** Official {@code Swap::legBPS(Size)}: leg 0 is fixed, leg 1 floating. */
+    public double legBPS(int j) {
+        calculate();
+        QL_REQUIRE(j == 0 || j == 1, "leg index out of range");
+        double bps = j == 0 ? fixedLegBps_ : floatingLegBps_;
+        QL_REQUIRE(!Double.isNaN(bps), "result not available");
+        return bps;
+    }
+
+    /**
+     * Official {@code Swap::isExpired()}: the swap is expired when every
+     * cash flow on both legs has occurred, as seen from the current settings
+     * evaluation date.
+     */
     @Override
     public boolean isExpired() {
-        Date ref = iborIndex_.forwardingTermStructure().empty()
-                ? new Date()
-                : iborIndex_.forwardingTermStructure().currentLink().referenceDate();
-        return TimeUtils.leq(maturityDate(), ref);
+        Date today = new Date();
+        for (CashFlow cashflow : fixedLeg_) {
+            if (!cashflow.hasOccurred(today, Optional.empty()))
+                return false;
+        }
+        for (CashFlow cashflow : floatingLeg_) {
+            if (!cashflow.hasOccurred(today, Optional.empty()))
+                return false;
+        }
+        return true;
+    }
+
+    @Override
+    protected void setupExpired() {
+        super.setupExpired();
+        fixedLegBps_ = floatingLegBps_ = 0.0;
+        fixedLegNpv_ = floatingLegNpv_ = 0.0;
+        fairRate_ = Double.NaN;
+        fairSpread_ = Double.NaN;
     }
 
     @Override
@@ -295,5 +335,14 @@ public class VanillaSwap extends Instrument implements FixedVsFloatingSwap {
         floatingLegNpv_ = results.floatingLegNpv;
         fixedLegBps_ = results.fixedLegBPS;
         floatingLegBps_ = results.floatingLegBPS;
+
+        // As in FixedVsFloatingSwap::fetchResults, fall back on the leg BPS
+        // when the engine leaves a fair value unavailable.  A zero BPS means
+        // the result is not available: do not divide by zero.
+        double basisPoint = 1.0e-4;
+        if (Double.isNaN(fairRate_) && !Double.isNaN(fixedLegBps_) && fixedLegBps_ != 0.0)
+            fairRate_ = fixedRate_ - NPV_ / (fixedLegBps_ / basisPoint);
+        if (Double.isNaN(fairSpread_) && !Double.isNaN(floatingLegBps_) && floatingLegBps_ != 0.0)
+            fairSpread_ = spread_ - NPV_ / (floatingLegBps_ / basisPoint);
     }
 }

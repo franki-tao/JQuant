@@ -7,8 +7,10 @@ import jquant.RelinkableHandle;
 import jquant.Settings;
 import jquant.cashflows.IborCoupon;
 import jquant.cashflows.IborLeg;
+import jquant.cashflows.StubIndexSelection;
 import jquant.indexes.IborIndex;
 import jquant.instruments.Swap;
+import jquant.patterns.Observable;
 import jquant.pricingengines.DiscountingMultiLegSwapEngine;
 import jquant.termstructures.YieldTermStructure;
 import jquant.time.BusinessDayConvention;
@@ -21,6 +23,7 @@ import jquant.time.Schedule;
 import jquant.time.TimeUnit;
 import jquant.time.TimeUtils;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -51,6 +54,8 @@ public class IborIborBasisSwapRateHelper extends RateHelper {
     private final Optional<Boolean> useIndexedCoupons_;
     private final DateGenerationRule rule_;
     private final int paymentLag_;
+    private final StubIndexSelection baseStubIndexSelection_;
+    private final StubIndexSelection otherStubIndexSelection_;
     private final RelinkableHandle<YieldTermStructure> termStructureHandle_ =
             new RelinkableHandle<>();
     private Swap swap_;
@@ -83,6 +88,27 @@ public class IborIborBasisSwapRateHelper extends RateHelper {
                                        Optional<Boolean> useIndexedCoupons,
                                        DateGenerationRule rule,
                                        int paymentLag) {
+        this(basis, tenor, settlementDays, calendar, convention, endOfMonth,
+                baseIndex, otherIndex, discountHandle, bootstrapBaseCurve,
+                useIndexedCoupons, rule, paymentLag,
+                new StubIndexSelection(), new StubIndexSelection());
+    }
+
+    public IborIborBasisSwapRateHelper(Handle<Quote> basis,
+                                       Period tenor,
+                                       int settlementDays,
+                                       Calendar calendar,
+                                       BusinessDayConvention convention,
+                                       boolean endOfMonth,
+                                       IborIndex baseIndex,
+                                       IborIndex otherIndex,
+                                       Handle<YieldTermStructure> discountHandle,
+                                       boolean bootstrapBaseCurve,
+                                       Optional<Boolean> useIndexedCoupons,
+                                       DateGenerationRule rule,
+                                       int paymentLag,
+                                       StubIndexSelection baseStubIndexSelection,
+                                       StubIndexSelection otherStubIndexSelection) {
         super(basis);
         QL_REQUIRE(baseIndex != null, "null base ibor index");
         QL_REQUIRE(otherIndex != null, "null other ibor index");
@@ -98,6 +124,17 @@ public class IborIborBasisSwapRateHelper extends RateHelper {
                 ? useIndexedCoupons : Optional.empty();
         rule_ = rule != null ? rule : DateGenerationRule.BACKWARD;
         paymentLag_ = paymentLag;
+        baseStubIndexSelection_ = baseStubIndexSelection != null
+                ? baseStubIndexSelection : new StubIndexSelection();
+        otherStubIndexSelection_ = otherStubIndexSelection != null
+                ? otherStubIndexSelection : new StubIndexSelection();
+
+        // Stub candidates keep their own forwarding curves, so they cannot
+        // track the curve being bootstrapped.
+        QL_REQUIRE(bootstrapBaseCurve_ ? baseStubIndexSelection_.empty()
+                        : otherStubIndexSelection_.empty(),
+                "stub index conventions are not supported on the leg "
+                        + "whose forecast curve is being bootstrapped");
 
         // Clone the index whose forecast curve we want to bootstrap and copy
         // the other one.  The relinkable handle is empty at this point, so the
@@ -115,6 +152,24 @@ public class IborIborBasisSwapRateHelper extends RateHelper {
 
     public Swap swap() {
         return swap_;
+    }
+
+    /**
+     * Observables whose changes must rebuild a curve using this helper. The
+     * discount handle is included so that late linking an exogenous discount
+     * curve after the curve construction triggers a rebootstrap; stub
+     * candidates keep their own forwarding curves and are observed too, as
+     * in the official constructor's registerWith calls.
+     */
+    @Override
+    public List<Observable> notificationObservables() {
+        List<Observable> result = new ArrayList<>();
+        result.add(discountHandle_.get());
+        for (IborIndex candidate : baseStubIndexSelection_.indices())
+            result.add(candidate);
+        for (IborIndex candidate : otherStubIndexSelection_.indices())
+            result.add(candidate);
+        return result;
     }
 
     @Override
@@ -153,6 +208,7 @@ public class IborIborBasisSwapRateHelper extends RateHelper {
                 .withPaymentCalendar(calendar_)
                 .withPaymentLag(paymentLag_)
                 .withIndexedCoupons(useIndexedCoupons_)
+                .withStubIndexSelection(baseStubIndexSelection_)
                 .leg();
         IborCoupon lastBaseCoupon = (IborCoupon) baseLeg.get(baseLeg.size() - 1);
 
@@ -172,6 +228,7 @@ public class IborIborBasisSwapRateHelper extends RateHelper {
                 .withPaymentCalendar(calendar_)
                 .withPaymentLag(paymentLag_)
                 .withIndexedCoupons(useIndexedCoupons_)
+                .withStubIndexSelection(otherStubIndexSelection_)
                 .leg();
         IborCoupon lastOtherCoupon = (IborCoupon) otherLeg.get(otherLeg.size() - 1);
 

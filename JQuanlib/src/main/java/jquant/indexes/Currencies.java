@@ -85,6 +85,12 @@ public final class Currencies {
                 new Rounding(), new Currency(), Set.of());
     }
 
+    // https://github.com/lballabio/QuantLib/blob/master/ql/currencies/asia.cpp
+    public static Currency twd() {
+        return new Currency("Taiwan dollar", "TWD", 901, "NT$", "", 100,
+                new Rounding(), new Currency(), Set.of());
+    }
+
     // https://github.com/lballabio/QuantLib/blob/master/ql/currencies/europe.cpp
     public static Currency itl() {
         return new Currency("Italian lira", "ITL", 380, "L", "", 1,

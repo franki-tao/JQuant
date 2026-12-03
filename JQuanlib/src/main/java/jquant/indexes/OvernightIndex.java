@@ -10,6 +10,14 @@ public class OvernightIndex extends IborIndex {
                           int settlementDays,
                           final Currency currency,
                           final Calendar fixingCalendar,
+                          final DayCounter dayCounter) {
+        this(familyName, settlementDays, currency, fixingCalendar, dayCounter, null);
+    }
+
+    public OvernightIndex(final String familyName,
+                          int settlementDays,
+                          final Currency currency,
+                          final Calendar fixingCalendar,
                           final DayCounter dayCounter,
                           final Handle<YieldTermStructure> h) {
         super(familyName, TimeUtils.multiply(1, TimeUnit.DAYS), settlementDays,
