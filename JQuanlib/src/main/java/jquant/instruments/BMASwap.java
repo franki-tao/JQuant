@@ -79,6 +79,16 @@ public class BMASwap extends Swap {
         return type_;
     }
 
+    /** The LIBOR leg, as the official {@code BMASwap::liborLeg()}. */
+    public java.util.List<CashFlow> liborLeg() {
+        return leg(0);
+    }
+
+    /** The BMA leg, as the official {@code BMASwap::bmaLeg()}. */
+    public java.util.List<CashFlow> bmaLeg() {
+        return leg(1);
+    }
+
     public double liborLegBPS() {
         return legBPS(0);
     }

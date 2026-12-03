@@ -36,6 +36,21 @@ public class IterativeBootstrap {
                 jquant.math.MathUtils.MAX_FUNCTION_EVALUATIONS);
     }
 
+    /**
+     * Official constructor with the first four arguments; the remaining ones
+     * keep their QuantLib defaults ({@code maxFactor = 2.0},
+     * {@code minFactor = 2.0}, {@code dontThrow = false},
+     * {@code dontThrowSteps = 10}, {@code maxEvaluations =
+     * MAX_FUNCTION_EVALUATIONS}).
+     */
+    public IterativeBootstrap(Double accuracy,
+                              Double minValue,
+                              Double maxValue,
+                              int maxAttempts) {
+        this(accuracy, minValue, maxValue, maxAttempts, 2.0, 2.0, false, 10,
+                jquant.math.MathUtils.MAX_FUNCTION_EVALUATIONS);
+    }
+
     public IterativeBootstrap(Double accuracy,
                               Double minValue,
                               Double maxValue,
