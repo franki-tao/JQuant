@@ -84,30 +84,66 @@ public class Vasicek extends OneFactorAffineModel {
     public Vasicek(double r0, double a, double b, double sigma, double lambda) {
         super(4);
         r0_ = r0;
-        a_ = arguments_.get(0);
-        b_ = arguments_.get(1);
-        sigma_ = arguments_.get(2);
-        lambda_ = arguments_.get(3);
-        a_ = new ConstantParameter(a, new PositiveConstraint());
-        b_ = new ConstantParameter(b, new NoConstraint());
-        sigma_ = new ConstantParameter(sigma, new PositiveConstraint());
-        lambda_ = new ConstantParameter(lambda, new NoConstraint());
+        // Official binds the parameters by reference; Java rebinding a field
+        // would leave the placeholders in arguments_.  Store the concrete
+        // parameters there as well, as HestonModel does, so that params(),
+        // setParams() and the calibration see them.
+        arguments_.set(0, a_ = new ConstantParameter(a, new PositiveConstraint()));
+        arguments_.set(1, b_ = new ConstantParameter(b, new NoConstraint()));
+        arguments_.set(2, sigma_ = new ConstantParameter(sigma, new PositiveConstraint()));
+        arguments_.set(3, lambda_ = new ConstantParameter(lambda, new NoConstraint()));
+    }
+
+    // (1 - exp(-x))/x, accurate for small x as well
+    private static double oneMinusExpOverX(double x) {
+        return x == 0.0 ? 1.0 : -Math.expm1(-x) / x;
+    }
+
+    // The two functions
+    //   phi(x) = (exp(-x) - 1 + x)/x^2
+    //   h(x)   = (4 exp(-x) - exp(-2x) - 3 + 2x)/x^3
+    // appear in the exponent of A. Their closed forms cancel
+    // catastrophically for small x, so we use the Taylor series
+    //   phi(x) = sum_k (k+3) p_k
+    //   h(x)   = sum_k (2^(k+3) - 4) p_k
+    // with p_k = (-x)^k/(k+3)!, which converges quickly and
+    // without significant cancellation for |x| < 1.
+    private static double[] phiAndH(double x) {
+        double phi, h;
+        if (Math.abs(x) < 1.0) {
+            double p = 1.0 / 6.0;
+            double twoPower = 8.0;
+            phi = h = 0.0;
+            for (int k = 0; k < 40; ++k) {
+                final double hTerm = (twoPower - 4.0) * p;
+                phi += (k + 3.0) * p;
+                h += hTerm;
+                if (Math.abs(hTerm) <= QL_EPSILON * Math.abs(h))
+                    break;
+                p *= -x / (k + 4.0);
+                twoPower *= 2.0;
+            }
+        } else {
+            final double e1 = Math.expm1(-x);
+            final double e2 = Math.expm1(-2.0 * x);
+            phi = (e1 + x) / (x * x);
+            h = (4.0 * e1 - e2 + 2.0 * x) / (x * x * x);
+        }
+        return new double[]{phi, h};
     }
 
     @Override
     public double discountBondOption(Option.Type type, double strike, double maturity, double bondMaturity) {
         double v;
-        double _a = a();
         if (Math.abs(maturity) < QL_EPSILON) {
             v = 0.0;
-        } else if (_a < Math.sqrt(QL_EPSILON)) {
-            v = sigma()*B(maturity, bondMaturity)* Math.sqrt(maturity);
         } else {
-            v = sigma()*B(maturity, bondMaturity)*
-                    Math.sqrt(0.5*(1.0 - Math.exp(-2.0*_a*maturity))/_a);
+            // 0.5*(1 - exp(-2*a*maturity))/a
+            final double variance = maturity * oneMinusExpOverX(2.0 * a() * maturity);
+            v = sigma() * B(maturity, bondMaturity) * Math.sqrt(variance);
         }
         double f = discountBond(0.0, bondMaturity, r0_);
-        double k = discountBond(0.0, maturity, r0_)*strike;
+        double k = discountBond(0.0, maturity, r0_) * strike;
 
         return blackFormula(type, k, f, v, 1.0, 0);
     }
@@ -193,24 +229,22 @@ public class Vasicek extends OneFactorAffineModel {
 
     @Override
     protected double A(double t, double T) {
-        double _a = a();
-        if (_a < Math.sqrt(QL_EPSILON)) {
-            return 0.0;
-        } else {
-            double sigma2 = sigma() * sigma();
-            double bt = B(t, T);
-            return Math.exp((b() + lambda() * sigma() / _a
-                    - 0.5 * sigma2 / (_a * _a)) * (bt - (T - t))
-                    - 0.25 * sigma2 * bt * bt / _a);
-        }
+        // A(t,T) = exp((b + lambda*sigma/a - sigma^2/(2a^2))*(B - tau)
+        //               - sigma^2*B^2/(4a))
+        // rewritten as exp(-(a*b + lambda*sigma)*tau^2*phi(a*tau)
+        //                  + sigma^2*tau^3*h(a*tau)/4),
+        // which is free of cancellation and has the correct limit
+        // for a -> 0.
+        final double tau = T - t;
+        final double sigma2 = sigma() * sigma();
+        final double[] phiAndH = phiAndH(a() * tau);
+        return Math.exp(-(a() * b() + lambda() * sigma()) * tau * tau * phiAndH[0]
+                + 0.25 * sigma2 * tau * tau * tau * phiAndH[1]);
     }
 
     @Override
     protected double B(double t, double T) {
-        double _a = a();
-        if (_a < Math.sqrt(QL_EPSILON))
-            return (T - t);
-        else
-            return (1.0 - Math.exp(-_a * (T - t))) / _a;
+        final double tau = T - t;
+        return tau * oneMinusExpOverX(a() * tau);
     }
 }

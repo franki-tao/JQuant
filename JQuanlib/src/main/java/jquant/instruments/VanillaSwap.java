@@ -10,6 +10,7 @@ import jquant.cashflows.IborCoupon;
 import jquant.cashflows.IborLeg;
 import jquant.indexes.IborIndex;
 import jquant.pricingengines.DiscountingSwapEngine;
+import jquant.pricingengines.swap.TreeVanillaSwapEngine;
 import jquant.time.BusinessDayConvention;
 import jquant.time.Date;
 import jquant.time.DayCounter;
@@ -323,6 +324,10 @@ public class VanillaSwap extends Instrument implements FixedVsFloatingSwap {
             Coupon coupon = (Coupon) cashflow;
             arguments.floatingNominalAccruals.add(nominal_ * coupon.accrualPeriod());
         }
+        // The tree engine's discretization reads the live swap's legs; as in
+        // the official VanillaSwap arguments, hand it this swap.
+        if (args instanceof TreeVanillaSwapEngine.arguments)
+            ((TreeVanillaSwapEngine.arguments) args).swap = this;
     }
 
     @Override

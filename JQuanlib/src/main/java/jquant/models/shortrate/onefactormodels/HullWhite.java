@@ -37,9 +37,6 @@ import static jquant.pricingengines.BlackFormula.blackFormula;
 
     \test calibration results are tested against cached values
 
-    \bug When the term structure is relinked, the r0 parameter of
-         the underlying Vasicek model is not updated.
-
     \ingroup shortrate
 */
 public class HullWhite extends Vasicek implements TermStructureConsistentModel {
@@ -118,10 +115,13 @@ public class HullWhite extends Vasicek implements TermStructureConsistentModel {
         super(termStructure.currentLink().forwardRate(0.0, 0.0, Continuous, Frequency.NO_FREQUENCY, false).rate(),
                 a, 0d, sigma, 0d);
         termStructure_ = termStructure;
-        b_ = new NullParameter();
-        lambda_ = new NullParameter();
+        arguments_.set(1, b_ = new NullParameter());
+        arguments_.set(3, lambda_ = new NullParameter());
         generateArguments();
-        registerWith(termStructure.currentLink());
+        // Official registers with the Handle, so that relinking notifies the
+        // model and generateArguments() refreshes r0_.  In JQuant the Handle's
+        // observable is get() (the Link), as in GSR and MarkovFunctional.
+        registerWith(termStructure.get());
     }
 
     @Override
@@ -164,11 +164,11 @@ public class HullWhite extends Vasicek implements TermStructureConsistentModel {
 
         double _a = a();
         double v;
-        if (_a < Math.sqrt(QL_EPSILON)) {
+        if (_a < QL_EPSILON) {
             v = sigma() * B(maturity, bondMaturity) * Math.sqrt(maturity);
         } else {
             v = sigma() * B(maturity, bondMaturity) *
-                    Math.sqrt(0.5 * (1.0 - Math.exp(-2.0 * _a * maturity)) / _a);
+                    Math.sqrt(-0.5 * Math.expm1(-2.0 * _a * maturity) / _a);
         }
         double f = termStructure().currentLink().discount(bondMaturity, false);
         double k = termStructure().currentLink().discount(maturity, false) * strike;
@@ -183,19 +183,19 @@ public class HullWhite extends Vasicek implements TermStructureConsistentModel {
 
         double _a = a();
         double v;
-        if (_a < Math.sqrt(QL_EPSILON)) {
+        if (_a < QL_EPSILON) {
             v = sigma() * B(bondStart, bondMaturity) * Math.sqrt(maturity);
         } else {
-            double c = Math.exp(-2.0 * _a * (bondStart - maturity))
-                    - Math.exp(-2.0 * _a * bondStart)
-                    - 2.0 * (Math.exp(-_a * (bondStart + bondMaturity - 2.0 * maturity))
-                    - Math.exp(-_a * (bondStart + bondMaturity)))
-                    + Math.exp(-2.0 * _a * (bondMaturity - maturity))
-                    - Math.exp(-2.0 * _a * bondMaturity);
-            // The above should always be positive, but due to
-            // numerical errors it can be a very small negative number.
-            // We floor it at 0 to avoid NaNs.
-            v = sigma() / (_a * Math.sqrt(2.0 * _a)) * Math.sqrt(Math.max(c, 0.0));
+            // The variance of the forward-start option is
+            //     sigma^2/(2 a^3) * (exp(2 a T) - 1) * (exp(-a S) - exp(-a U))^2
+            // with T the option maturity and S, U the bond start and
+            // maturity.  Expanded into a sum of six exponentials (as it
+            // used to be here) it cancels catastrophically for small a;
+            // in the factored form it is the volatility of the spot-start
+            // option times exp(-a (S - T)), with no cancellation.
+            v = sigma() * Math.exp(-_a * (bondStart - maturity)) *
+                    B(bondStart, bondMaturity) *
+                    Math.sqrt(-0.5 * Math.expm1(-2.0 * _a * maturity) / _a);
         }
         double f = termStructure().currentLink().discount(bondMaturity, false);
         double k = termStructure().currentLink().discount(bondStart, false) * strike;
@@ -310,6 +310,8 @@ public class HullWhite extends Vasicek implements TermStructureConsistentModel {
 
     @Override
     protected void generateArguments() {
+        r0_ = termStructure().currentLink()
+                .zeroRate(0.0, Continuous, Frequency.NO_FREQUENCY, false).rate();
         phi_ = new FittingParameter(termStructure(), a(), sigma());
     }
 
