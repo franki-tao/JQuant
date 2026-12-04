@@ -1235,3 +1235,58 @@ body {
   padding: 5px 8px;
   white-space: nowrap;
 }
+
+/* ------------------------------------------------------------------ */
+/* Equity TRS tab: ticket grid, side labels, equity / funding flows     */
+/* ------------------------------------------------------------------ */
+
+.workbench-grid.equity-trs-grid {
+  grid-template-columns: 380px 1fr;
+}
+
+@media (max-width: 1024px) {
+  .workbench-grid.equity-trs-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bond-metrics-primary.equity-trs-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 1200px) {
+  .bond-metrics-primary.equity-trs-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .bond-metrics-primary.equity-trs-metrics {
+    grid-template-columns: 1fr;
+  }
+}
+
+.equity-trs-side button {
+  font-size: 10.5px;
+  line-height: 1.25;
+  padding: 7px 6px;
+}
+
+.equity-trs-levels {
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+
+.equity-trs-analytics {
+  margin-top: 10px;
+}
+
+.equity-trs-cashflow-table {
+  font-size: 11.5px;
+}
+
+.equity-trs-cashflow-table th,
+.equity-trs-cashflow-table td {
+  padding: 5px 8px;
+  white-space: nowrap;
+}

@@ -725,3 +725,123 @@ export interface CdsPreset {
   creditMode: string;
   request: CdsSingleNameRequest;
 }
+
+export type EquityTrsSide = 'RECEIVE_EQUITY' | 'PAY_EQUITY';
+
+export type EquityTrsPaymentFrequency = 'ONCE' | 'QUARTERLY';
+
+export interface EquityTrsEquitySpec {
+  name?: string | null;
+  /** Optional; defaults to the discount-curve currency and must match it. */
+  currency?: string | null;
+  calendar?: string | null;
+  /** Required and strictly positive. */
+  spot?: number | null;
+  /** Required explicit decimal; 0 is valid. Forecasts the equity forward. */
+  dividendYield?: number | null;
+  dividendDayCounter?: string | null;
+}
+
+export interface EquityTrsRequest {
+  evaluationDate: string;
+  /** Presets omit the curve; the workbench always attaches the session curve. */
+  discountCurve?: OisBootstrapRequest | null;
+  equity?: EquityTrsEquitySpec | null;
+  side?: EquityTrsSide | string;
+  notional: number;
+  startDate?: string | null;
+  endDate?: string | null;
+  tenor?: string | null;
+  /** Decimal funding margin over compounded overnight (0.0035 = 35 bp). */
+  margin?: number | null;
+  gearing?: number | null;
+  equityPaymentFrequency?: EquityTrsPaymentFrequency | string;
+  fundingDayCounter?: string | null;
+  paymentConvention?: string | null;
+  paymentDelay?: number | null;
+}
+
+export interface EquityTrsDiscountCurveSummary {
+  currency: string;
+  overnightIndex: string;
+  interpolation: string;
+  interpolatorTrait: string;
+  evaluationDate: string;
+  referenceDate: string;
+  curveEnd: string;
+  settlementDays: number;
+  curveDayCounter: string;
+  curveReused: boolean;
+}
+
+export interface EquityTrsEquityProvenance {
+  indexName: string;
+  calendar: string;
+  currency: string;
+  evaluationDate: string;
+  spot: number;
+  dividendYield: number;
+  dividendDayCounter: string;
+  dividendCompounding: string;
+}
+
+export interface EquityTrsCashFlowRow {
+  index: number;
+  paymentDate: string;
+  type: 'EQUITY' | 'FUNDING' | string;
+  /** Unsigned library amount. The UI applies the ticket side in the tables. */
+  amount: number;
+  discountFactor: number;
+  /** Unsigned library present value. */
+  presentValue: number;
+  periodStart: string | null;
+  periodEnd: string | null;
+  startLevel: number | null;
+  endLevel: number | null;
+}
+
+export interface EquityTrsResponse {
+  evaluationDate: string;
+  side: string;
+  notional: number;
+  startDate: string;
+  endDate: string;
+  tenor: string | null;
+  margin: number;
+  gearing: number;
+  equityPaymentFrequency: string;
+  fundingDayCounter: string;
+  fundingIndex: string;
+  paymentConvention: string;
+  paymentDelay: number;
+  equityName: string;
+  equityCalendar: string;
+  equityCurrency: string;
+  spot: number;
+  dividendYield: number;
+  dividendDayCounter: string;
+
+  npv: number;
+  equityLegNpv: number;
+  interestRateLegNpv: number;
+  /** Decimal funding margin that reprices the ticket to zero NPV. */
+  fairMargin: number;
+  equityStartLevel: number;
+  equityEndLevel: number;
+  startLevelSource: string;
+  endLevelSource: string;
+  impliedEquityReturn: number | null;
+  /** Human label from the service: "Discounting". */
+  engine: string;
+
+  discountCurve: EquityTrsDiscountCurveSummary;
+  equity: EquityTrsEquityProvenance;
+  equityCashFlows: EquityTrsCashFlowRow[];
+  fundingCashFlows: EquityTrsCashFlowRow[];
+  elapsedMs: number;
+}
+
+export interface EquityTrsPreset extends PresetItem<EquityTrsRequest> {
+  currency: string;
+  overnightIndex: string;
+}
