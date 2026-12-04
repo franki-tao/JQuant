@@ -538,9 +538,10 @@ public class PiecewiseYieldCurveOfficialTest {
 
     @Test
     public void testBadPreviousCurve() {
-        // Official precondition: usingAtParCoupons(). QuantLib's default build
-        // uses par coupons; this port's IborCoupon default is indexed, so the
-        // official precondition is applied explicitly and restored afterwards.
+        // Official precondition: usingAtParCoupons(). This is also the Java
+        // default now, but the setting is process-wide and not part of
+        // SavedSettings, so the official precondition is applied explicitly
+        // and restored afterwards to isolate it from other tests.
         boolean savedAtPar = IborCoupon.Settings.instance().usingAtParCoupons();
         try (SavedSettings savedSettings = new SavedSettings()) {
             IborCoupon.Settings.instance().createAtParCoupons();

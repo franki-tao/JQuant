@@ -5,6 +5,14 @@ import jquant.time.Date;
 import java.util.Optional;
 
 // helper class to temporarily and safely change the settings
+/**
+ * Snapshots and restores the settings of the <em>current</em> {@link Settings}
+ * scope (the calling thread's innermost scope). The supported use is to create
+ * the object and restore it in the same scope; restoring after the scope has
+ * been closed targets the outer scope and is not a supported way to undo
+ * changes made inside the closed scope (closing the scope already discards
+ * them).
+ */
 public class SavedSettings implements AutoCloseable {
     private final Date evaluationDate_;
     private final boolean includeReferenceDateEvents_;
@@ -21,6 +29,8 @@ public class SavedSettings implements AutoCloseable {
     }
 
     public void restore() {
+        // Resolves to the scope that is current at restore time; in the
+        // supported same-scope use this is the scope that was snapshotted.
         Settings.instance.evaluationDate().equal(evaluationDate_);
         Settings.instance.setIncludeReferenceDateEvents(includeReferenceDateEvents_);
         Settings.instance.setIncludeTodaysCashFlows(includeTodaysCashFlows_);

@@ -64,9 +64,10 @@ import static org.junit.jupiter.api.Assertions.fail;
  * </ul>
  *
  * <p>The official suite runs with the QuantLib default
- * {@code IborCoupon::Settings::usingAtParCoupons() == true}; JQuant's Java
- * default is false, so the setting is switched and restored here. This is what
- * keeps the 3M and 6M swap termination dates aligned.
+ * {@code IborCoupon::Settings::usingAtParCoupons() == true}, which is also the
+ * Java default; the setting is still pinned at-par and restored here so that a
+ * process-wide indexed setting left by another test cannot leak in. This keeps
+ * the 3M and 6M swap termination dates aligned.
  *
  * <p>https://github.com/lballabio/QuantLib/blob/master/test-suite/piecewiseyieldcurve.cpp
  * <p>https://github.com/lballabio/QuantLib/blob/master/ql/termstructures/yield/piecewisespreadyieldcurve.hpp

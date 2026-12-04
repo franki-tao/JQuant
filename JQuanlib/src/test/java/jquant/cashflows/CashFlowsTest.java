@@ -679,6 +679,15 @@ public class CashFlowsTest {
     }
 
     @Test
+    public void testAtParCouponsAreTheGlobalDefault() {
+        // Official ql/cashflows/iborcoupon.hpp defaults to at-par coupons
+        // unless QL_USE_INDEXED_COUPON is defined. Java has no such switch,
+        // so an untoggled Settings must report the at-par default.
+        assertTrue(IborCoupon.Settings.instance().usingAtParCoupons(),
+                "IborCoupon.Settings does not default to at-par coupons");
+    }
+
+    @Test
     public void testNullFixingDays() {
         boolean previousAtPar = IborCoupon.Settings.instance().usingAtParCoupons();
         try {
