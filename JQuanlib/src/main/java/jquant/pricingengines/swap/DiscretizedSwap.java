@@ -8,6 +8,7 @@ import jquant.cashflows.Coupon;
 import jquant.cashflows.FloatingRateCoupon;
 import jquant.instruments.Swap;
 import jquant.instruments.Swaption;
+import jquant.instruments.VanillaSwap;
 import jquant.math.Array;
 import jquant.time.Date;
 import jquant.time.DayCounter;
@@ -63,13 +64,37 @@ public class DiscretizedSwap extends DiscretizedAsset {
                            DayCounter dayCounter,
                            List<CouponAdjustment> fixedCouponAdjustments,
                            List<CouponAdjustment> floatingCouponAdjustments) {
-        type_ = args.swap.swapType();
-        nominal_ = args.nominal;
+        this(args.swap.swapType(), args.nominal,
+                args.swap.fixedLeg(), args.swap.floatingLeg(),
+                referenceDate, dayCounter,
+                fixedCouponAdjustments, floatingCouponAdjustments);
+    }
+
+    /** Official {@code DiscretizedSwap(const VanillaSwap::arguments&, ...)}:
+     * the Java swap arguments carry the live swap, so read its legs directly. */
+    public DiscretizedSwap(VanillaSwap swap,
+                           Date referenceDate,
+                           DayCounter dayCounter) {
+        this(swap.swapType(), swap.nominal(), swap.fixedLeg(), swap.floatingLeg(),
+                referenceDate, dayCounter,
+                new ArrayList<>(java.util.Collections.nCopies(
+                        swap.fixedLeg().size(), CouponAdjustment.pre)),
+                new ArrayList<>(java.util.Collections.nCopies(
+                        swap.floatingLeg().size(), CouponAdjustment.pre)));
+    }
+
+    private DiscretizedSwap(Swap.Type type,
+                            double nominal,
+                            List<CashFlow> fixedLeg,
+                            List<CashFlow> floatingLeg,
+                            Date referenceDate,
+                            DayCounter dayCounter,
+                            List<CouponAdjustment> fixedCouponAdjustments,
+                            List<CouponAdjustment> floatingCouponAdjustments) {
+        type_ = type;
+        nominal_ = nominal;
         fixedCouponAdjustments_ = new ArrayList<>(fixedCouponAdjustments);
         floatingCouponAdjustments_ = new ArrayList<>(floatingCouponAdjustments);
-
-        final List<CashFlow> fixedLeg = args.swap.fixedLeg();
-        final List<CashFlow> floatingLeg = args.swap.floatingLeg();
 
         QL_REQUIRE(fixedCouponAdjustments_.size() == fixedLeg.size(),
                 "The fixed coupon adjustments must have the same size as the number of fixed coupons.");
