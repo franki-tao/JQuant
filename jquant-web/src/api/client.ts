@@ -11,6 +11,9 @@ import type {
   OisBootstrapResponse,
   OisCurvePreset,
   PresetItem,
+  SwapAnalyzeRequest,
+  SwapAnalyzeResponse,
+  SwapPreset,
   VanillaOptionRequest,
   VanillaOptionResponse,
 } from '../types/api';
@@ -72,6 +75,14 @@ export const api = {
 
   analyzeCallable: (payload: CallableAnalyzeRequest) =>
     requestJson<CallableAnalyzeResponse>('/api/v1/cbonds/callable/analyze', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getSwapPresets: () => requestJson<SwapPreset[]>('/api/v1/swaps/presets'),
+
+  analyzeSwap: (payload: SwapAnalyzeRequest) =>
+    requestJson<SwapAnalyzeResponse>('/api/v1/swaps/analyze', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

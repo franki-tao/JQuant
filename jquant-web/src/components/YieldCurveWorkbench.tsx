@@ -6,6 +6,11 @@ import type {
   OisCurvePreset,
   OisCurveSample,
   OisInterpolation,
+  SwapAnalyzeRequest,
+  SwapAnalyzeResponse,
+  SwapPreset,
+  SwapProductType,
+  SwapSide,
 } from '../types/api';
 import { SvgLineChart } from './SvgLineChart';
 
@@ -61,6 +66,45 @@ const fmtYears = (yf: number) => `${yf < 10 ? yf.toFixed(1) : yf.toFixed(0)}Y`;
 const interpolationLabel = (code: OisInterpolation | string) =>
   INTERP_SHORT[code as OisInterpolation] ?? code;
 
+const SWAP_TENORS = ['1Y', '2Y', '3Y', '5Y', '7Y', '10Y', '15Y', '20Y', '30Y'];
+
+interface SwapFormState {
+  productType: SwapProductType;
+  tenor: string;
+  notional: number;
+  side: SwapSide;
+  solvePar: boolean;
+  fixedRatePct: string;
+  startDate: string;
+}
+
+const DEFAULT_SWAP: SwapFormState = {
+  productType: 'OIS',
+  tenor: '5Y',
+  notional: 10_000_000,
+  side: 'PAY_FIXED',
+  solvePar: true,
+  fixedRatePct: '',
+  startDate: '',
+};
+
+const fmtMoney = (n: number) =>
+  n.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
+const swapFormFromPreset = (preset: SwapPreset): SwapFormState => ({
+  productType: preset.productType === 'VANILLA_IRS' ? 'VANILLA_IRS' : 'OIS',
+  tenor: preset.request.tenor ?? '5Y',
+  notional: preset.request.notional,
+  side: preset.request.side === 'RECEIVE_FIXED' ? 'RECEIVE_FIXED' : 'PAY_FIXED',
+  solvePar: preset.request.solvePar !== false && preset.request.fixedRate == null,
+  fixedRatePct:
+    preset.request.fixedRate != null ? (preset.request.fixedRate * 100).toFixed(4) : '',
+  startDate: preset.request.startDate ?? '',
+});
+
 const findSampleNear = (samples: OisCurveSample[], years: number) => {
   if (samples.length === 0) return null;
   return samples.reduce((best, sample) =>
@@ -83,15 +127,60 @@ export const YieldCurveWorkbench: React.FC = () => {
   const [overlay, setOverlay] = useState<ForwardOverlay | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [swapPresets, setSwapPresets] = useState<SwapPreset[]>([]);
+  const [activeSwapPresetId, setActiveSwapPresetId] = useState('usd-sofr-ois-5y');
+  const [swapForm, setSwapForm] = useState<SwapFormState>(DEFAULT_SWAP);
+  const [swapResult, setSwapResult] = useState<SwapAnalyzeResponse | null>(null);
+  const [swapLoading, setSwapLoading] = useState(false);
+  const [swapError, setSwapError] = useState<string | null>(null);
 
   const applyRequest = (next: OisBootstrapRequest) => {
     setForm(next);
     setRateInputs(ratesToInputs(next.quotes));
   };
 
+  const buildSwapRequest = (
+    curve: OisBootstrapRequest,
+    form: SwapFormState
+  ): SwapAnalyzeRequest => {
+    const parsedRate = Number(form.fixedRatePct);
+    const solvePar = form.solvePar || !Number.isFinite(parsedRate);
+    return {
+      evaluationDate: curve.evaluationDate,
+      productType: form.productType,
+      currency: curve.currency,
+      overnightIndex: curve.overnightIndex,
+      interpolation: curve.interpolation,
+      settlementDays: curve.settlementDays,
+      quotes: curve.quotes,
+      tenor: form.tenor,
+      startDate: form.startDate || undefined,
+      notional: form.notional,
+      fixedRate: solvePar ? null : parsedRate / 100,
+      solvePar,
+      side: form.side,
+      dv01BumpBps: 1,
+    };
+  };
+
+  const runSwap = async (curve: OisBootstrapRequest, form: SwapFormState) => {
+    setSwapLoading(true);
+    setSwapError(null);
+    try {
+      const res = await api.analyzeSwap(buildSwapRequest(curve, form));
+      setSwapResult(res);
+    } catch (e) {
+      setSwapResult(null);
+      setSwapError(e instanceof Error ? e.message : 'Swap pricing failed');
+    } finally {
+      setSwapLoading(false);
+    }
+  };
+
   const runBootstrap = async (
     payload: OisBootstrapRequest,
-    previous?: OisBootstrapResponse | null
+    previous?: OisBootstrapResponse | null,
+    nextSwapForm: SwapFormState = swapForm
   ) => {
     setLoading(true);
     setError(null);
@@ -109,6 +198,7 @@ export const YieldCurveWorkbench: React.FC = () => {
         });
       }
       setResult(res);
+      await runSwap(payload, nextSwapForm);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Bootstrap failed');
     } finally {
@@ -117,6 +207,7 @@ export const YieldCurveWorkbench: React.FC = () => {
   };
 
   useEffect(() => {
+    api.getSwapPresets().then(setSwapPresets).catch(() => {});
     api
       .getCurvePresets()
       .then((loaded) => {
@@ -151,6 +242,30 @@ export const YieldCurveWorkbench: React.FC = () => {
     setForm(next);
     runBootstrap(next, result);
   };
+
+  const applySwapPreset = (preset: SwapPreset) => {
+    const nextSwap = swapFormFromPreset(preset);
+    setActiveSwapPresetId(preset.id);
+    setSwapForm(nextSwap);
+    const curveMatch = presets.find((item) => item.id === `${preset.currency.toLowerCase()}-${preset.overnightIndex.toLowerCase()}`);
+    if (
+      curveMatch &&
+      (form.currency !== preset.currency || form.overnightIndex !== preset.overnightIndex)
+    ) {
+      const nextCurve = { ...curveMatch.request, interpolation: form.interpolation };
+      setActivePresetId(curveMatch.id);
+      setOverlay(null);
+      applyRequest(nextCurve);
+      runBootstrap(nextCurve, null, nextSwap);
+      return;
+    }
+    runSwap({ ...form, interpolation: form.interpolation }, nextSwap);
+  };
+
+  const visibleSwapPresets = swapPresets.filter(
+    (preset) =>
+      preset.currency === form.currency && preset.overnightIndex === form.overnightIndex
+  );
 
   const updateRate = (tenor: string, text: string) => {
     setRateInputs((prev) => ({ ...prev, [tenor]: text }));
@@ -451,6 +566,216 @@ export const YieldCurveWorkbench: React.FC = () => {
                   </tbody>
                 </table>
               </div>
+            </div>
+
+            <div className="panel swap-panel">
+              <div className="panel-title-row">
+                <h3>Swap on this curve</h3>
+                <span className="pill">DiscountingSwapEngine</span>
+              </div>
+              <p className="form-note">
+                Price an overnight-indexed swap, or a vanilla IRS in honest single-curve mode
+                (forecast and discount on this same {form.currency} {form.overnightIndex} curve,
+                not a dual-curve LIBOR setup).
+              </p>
+
+              {visibleSwapPresets.length > 0 && (
+                <div className="preset-row">
+                  {visibleSwapPresets.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      className={`preset-chip ${activeSwapPresetId === preset.id ? 'active' : ''}`}
+                      title={preset.description}
+                      onClick={() => applySwapPreset(preset)}
+                    >
+                      {preset.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <form
+                className="param-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  runSwap(form, swapForm);
+                }}
+              >
+                <label>
+                  <span>Product</span>
+                  <div className="segmented cols-2">
+                    <button
+                      type="button"
+                      className={swapForm.productType === 'OIS' ? 'active' : ''}
+                      onClick={() => setSwapForm((prev) => ({ ...prev, productType: 'OIS' }))}
+                    >
+                      OIS
+                    </button>
+                    <button
+                      type="button"
+                      className={swapForm.productType === 'VANILLA_IRS' ? 'active' : ''}
+                      onClick={() =>
+                        setSwapForm((prev) => ({ ...prev, productType: 'VANILLA_IRS' }))
+                      }
+                    >
+                      Vanilla IRS
+                    </button>
+                  </div>
+                </label>
+
+                <div className="field-grid-2">
+                  <label>
+                    <span>Tenor</span>
+                    <select
+                      value={swapForm.tenor}
+                      onChange={(e) => setSwapForm((prev) => ({ ...prev, tenor: e.target.value }))}
+                    >
+                      {SWAP_TENORS.map((tenor) => (
+                        <option key={tenor} value={tenor}>
+                          {tenor}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    <span>Side</span>
+                    <select
+                      value={swapForm.side}
+                      onChange={(e) =>
+                        setSwapForm((prev) => ({ ...prev, side: e.target.value as SwapSide }))
+                      }
+                    >
+                      <option value="PAY_FIXED">Pay fixed</option>
+                      <option value="RECEIVE_FIXED">Receive fixed</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>Notional</span>
+                    <input
+                      type="number"
+                      step="100000"
+                      min={1}
+                      value={swapForm.notional}
+                      onChange={(e) =>
+                        setSwapForm((prev) => ({ ...prev, notional: Number(e.target.value) }))
+                      }
+                    />
+                  </label>
+                  <label>
+                    <span>Start date (optional)</span>
+                    <input
+                      type="date"
+                      value={swapForm.startDate}
+                      onChange={(e) =>
+                        setSwapForm((prev) => ({ ...prev, startDate: e.target.value }))
+                      }
+                    />
+                  </label>
+                </div>
+
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={swapForm.solvePar}
+                    onChange={(e) =>
+                      setSwapForm((prev) => ({ ...prev, solvePar: e.target.checked }))
+                    }
+                  />
+                  <span>Use par / fair fixed rate</span>
+                </label>
+
+                <label>
+                  <span>Fixed rate %</span>
+                  <input
+                    type="number"
+                    step="0.0001"
+                    disabled={swapForm.solvePar}
+                    value={swapForm.fixedRatePct}
+                    onChange={(e) =>
+                      setSwapForm((prev) => ({ ...prev, fixedRatePct: e.target.value }))
+                    }
+                    aria-label="Fixed rate percent"
+                  />
+                </label>
+
+                <button type="submit" className="primary-btn" disabled={swapLoading || loading}>
+                  {swapLoading ? 'Pricing swap…' : 'Price swap'}
+                </button>
+              </form>
+
+              {swapError && <div className="error-banner">{swapError}</div>}
+
+              {swapResult && (
+                <>
+                  <div className="kpi-grid kpi-grid-5 swap-kpis">
+                    <div className="kpi-card highlight">
+                      <div className="kpi-label">NPV</div>
+                      <div className="kpi-value mono">{fmtMoney(swapResult.npv)}</div>
+                      <div className="kpi-sub">
+                        {swapResult.side === 'PAY_FIXED' ? 'Pay fixed' : 'Receive fixed'} ·{' '}
+                        {swapResult.productType === 'OIS' ? 'OIS' : 'Vanilla IRS'}
+                      </div>
+                    </div>
+                    <div className="kpi-card">
+                      <div className="kpi-label">Fair / Par Rate</div>
+                      <div className="kpi-value mono">{fmtPct(swapResult.fairRate)}</div>
+                      <div className="kpi-sub">
+                        Coupon {fmtPct(swapResult.fixedRate)} · {swapResult.startDate} →{' '}
+                        {swapResult.maturityDate}
+                      </div>
+                    </div>
+                    <div className="kpi-card">
+                      <div className="kpi-label">DV01</div>
+                      <div className="kpi-value mono">{fmtMoney(swapResult.dv01)}</div>
+                      <div className="kpi-sub">{swapResult.dv01Method}</div>
+                    </div>
+                    <div className="kpi-card">
+                      <div className="kpi-label">PV01</div>
+                      <div className="kpi-value mono">{fmtMoney(swapResult.pv01)}</div>
+                      <div className="kpi-sub">|fixed-leg BPS| · 1bp annuity</div>
+                    </div>
+                    <div className="kpi-card">
+                      <div className="kpi-label">Engine / Time</div>
+                      <div className="kpi-value kpi-value-sm">DiscountingSwapEngine</div>
+                      <div className="kpi-sub">
+                        {swapResult.elapsedMs.toFixed(0)} ms · {swapResult.overnightIndex}
+                      </div>
+                    </div>
+                  </div>
+                  <p className="form-note">{swapResult.curveAssumption}</p>
+                  <div className="table-wrap">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>#</th>
+                          <th>Date</th>
+                          <th>Type</th>
+                          <th className="num">Rate</th>
+                          <th className="num">Amount</th>
+                          <th className="num">DF</th>
+                          <th className="num">PV</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {swapResult.cashFlows.map((row) => (
+                          <tr key={`${row.index}-${row.type}-${row.paymentDate}`}>
+                            <td className="mono muted">{row.index}</td>
+                            <td className="mono">{row.paymentDate}</td>
+                            <td>{row.type}</td>
+                            <td className="num mono">
+                              {row.rate != null ? fmtPct(row.rate, 3) : '—'}
+                            </td>
+                            <td className="num mono">{fmtMoney(row.amount)}</td>
+                            <td className="num mono">{fmtDf(row.discountFactor)}</td>
+                            <td className="num mono">{fmtMoney(row.presentValue)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
             </div>
           </>
         )}
