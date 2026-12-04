@@ -438,3 +438,154 @@ export interface HybridBondPresets {
   convertibles: HybridBondPreset<ConvertibleAnalyzeRequest>[];
   callables: HybridBondPreset<CallableAnalyzeRequest>[];
 }
+
+export type VolMode = 'ATM_MATRIX' | 'CONSTANT';
+
+export type SwaptionVolatilityType = 'NORMAL' | 'SHIFTED_LOGNORMAL';
+
+export type SwaptionSide = 'PAYER' | 'RECEIVER';
+
+export interface SwaptionVolQuote {
+  optionTenor: string;
+  swapTenor: string;
+  /** Decimal vol on the wire (0.0090 = 90 bp normal vol). */
+  volatility: number;
+}
+
+export interface SwaptionVolSurfaceSpec {
+  evaluationDate?: string | null;
+  currency?: string | null;
+  volatilityType?: SwaptionVolatilityType | string | null;
+  interpolation?: string | null;
+  dayCounter?: string | null;
+  calendar?: string | null;
+  businessDayConvention?: string | null;
+  optionTenors?: string[] | null;
+  swapTenors?: string[] | null;
+  quotes?: SwaptionVolQuote[] | null;
+  /** Dense row-major grid: volatilities[optionIndex][swapIndex]. */
+  volatilities?: number[][] | null;
+  shift?: number | null;
+  shifts?: number[][] | null;
+  flatExtrapolation?: boolean | null;
+}
+
+export interface EuropeanSwaptionRequest {
+  evaluationDate: string;
+  /** Presets omit the curve; the workbench always attaches the session curve. */
+  discountCurve?: OisBootstrapRequest;
+  volMode?: VolMode | string;
+  volSurface?: SwaptionVolSurfaceSpec | null;
+  constantVolatility?: number | null;
+  optionTenor?: string | null;
+  exerciseDate?: string | null;
+  swapTenor: string;
+  side?: SwaptionSide | string;
+  notional: number;
+  strike?: number | null;
+  marketPremium?: number | null;
+}
+
+export interface SwaptionVolLookup {
+  optionTime: number;
+  swapLength: number;
+  optionOnGrid: boolean;
+  swapOnGrid: boolean;
+  exactNode: boolean;
+  interpolation: string;
+  volatility: number;
+  volatilityBps: number | null;
+}
+
+export interface SwaptionVolQuoteRow {
+  optionTenor: string;
+  swapTenor: string;
+  optionTime: number;
+  swapLength: number;
+  volatility: number;
+  volatilityBps: number | null;
+  pricedCell: boolean;
+}
+
+export interface SwaptionVolProvenance {
+  currency: string;
+  volatilityType: SwaptionVolatilityType | string;
+  interpolation: string;
+  dayCounter: string;
+  calendar: string;
+  businessDayConvention: string;
+  evaluationDate: string;
+  referenceDate: string;
+  maxOptionDate: string;
+  maxSwapTenor: string;
+  optionTenors: string[];
+  swapTenors: string[];
+  gridSize: number;
+  flatExtrapolation: boolean;
+  shift: number | null;
+  shiftMatrix: boolean;
+  volReused: boolean;
+  lookup: SwaptionVolLookup;
+  quotes: SwaptionVolQuoteRow[];
+}
+
+export interface SwaptionCashFlowRow {
+  index: number;
+  paymentDate: string;
+  accrualStart: string | null;
+  accrualEnd: string | null;
+  type: 'FIXED' | 'OVERNIGHT' | string;
+  rate: number | null;
+  amount: number;
+  discountFactor: number;
+  presentValue: number;
+}
+
+export interface EuropeanSwaptionResponse {
+  evaluationDate: string;
+  side: string;
+  notional: number;
+  optionTenor: string | null;
+  exerciseDate: string;
+  swapTenor: string;
+  swapStartDate: string;
+  swapMaturityDate: string;
+  strike: number;
+  strikeWasAtm: boolean;
+  npv: number;
+  underlyingSwapNpv: number;
+  annuity: number;
+  atmForward: number;
+  /** Interpolated input vol at the ticket; not the solver result. */
+  interpolatedVolatility: number;
+  /** Populated when the convention is Normal. */
+  interpolatedVolatilityBps: number | null;
+  vega: number;
+  delta: number;
+  timeToExpiry: number;
+  swapLength: number;
+  volMode: string;
+  volatilityType: string;
+  engine: string;
+  discountCurve: DiscountCurveSummary;
+  volSurface: SwaptionVolProvenance;
+  marketPremium: number | null;
+  impliedVolatility: number | null;
+  /** Populated when the convention is Normal. */
+  impliedVolatilityBps: number | null;
+  cashFlows: SwaptionCashFlowRow[];
+  settlementType: string;
+  settlementMethod: string;
+  elapsedMs: number;
+}
+
+export interface SwaptionPreset {
+  id: string;
+  name: string;
+  description: string;
+  currency: string;
+  overnightIndex: string;
+  volMode: VolMode | string;
+  volatilityType: SwaptionVolatilityType | string;
+  request: EuropeanSwaptionRequest;
+}

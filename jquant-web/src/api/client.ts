@@ -3,6 +3,8 @@ import type {
   CallableAnalyzeResponse,
   ConvertibleAnalyzeRequest,
   ConvertibleAnalyzeResponse,
+  EuropeanSwaptionRequest,
+  EuropeanSwaptionResponse,
   FixedRateBondRequest,
   FixedRateBondResponse,
   HealthResponse,
@@ -14,6 +16,7 @@ import type {
   SwapAnalyzeRequest,
   SwapAnalyzeResponse,
   SwapPreset,
+  SwaptionPreset,
   VanillaOptionRequest,
   VanillaOptionResponse,
 } from '../types/api';
@@ -83,6 +86,15 @@ export const api = {
 
   analyzeSwap: (payload: SwapAnalyzeRequest) =>
     requestJson<SwapAnalyzeResponse>('/api/v1/swaps/analyze', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getSwaptionPresets: () =>
+    requestJson<SwaptionPreset[]>('/api/v1/swaptions/presets'),
+
+  analyzeEuropeanSwaption: (payload: EuropeanSwaptionRequest) =>
+    requestJson<EuropeanSwaptionResponse>('/api/v1/swaptions/european/analyze', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
