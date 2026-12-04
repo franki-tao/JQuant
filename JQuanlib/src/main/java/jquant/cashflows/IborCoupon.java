@@ -26,7 +26,12 @@ public class IborCoupon extends FloatingRateCoupon {
             return instance;
         }
 
-        private boolean usingAtParCoupons_;
+        // Official default (ql/cashflows/iborcoupon.hpp):
+        //   #ifndef QL_USE_INDEXED_COUPON
+        //   bool usingAtParCoupons_ = true;
+        // Java has no QL_USE_INDEXED_COUPON compile switch, so the official
+        // default builds at-par coupons.
+        private boolean usingAtParCoupons_ = true;
 
         //! When called, IborCoupons are created as indexed coupons instead of par coupons.
         public void createAtParCoupons() {
@@ -40,7 +45,9 @@ public class IborCoupon extends FloatingRateCoupon {
 
         /*! If true the IborCoupons are created as par coupons and vice versa.
             The default depends on the compiler flag QL_USE_INDEXED_COUPON and can be overwritten by
-            createAtParCoupons() and createIndexedCoupons() */
+            createAtParCoupons() and createIndexedCoupons(). Java has no such compiler flag, so
+            this follows the official default build and returns true unless it has been
+            overwritten. */
         public boolean usingAtParCoupons() {
             return usingAtParCoupons_;
         }

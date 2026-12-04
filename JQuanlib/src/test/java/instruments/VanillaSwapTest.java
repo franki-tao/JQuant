@@ -97,9 +97,11 @@ public class VanillaSwapTest {
     @Test
     public void testCachedValueAndFairRate() {
         // 17 Jun 2002, flat 5% continuous Actual/365 from settlement, payer
-        // 10y fixed 6% annual 30/360 vs 6m Euribor plus 1bp. Indexed-coupon
-        // cached NPV is -5.872342992212 within 1e-11. At-par coupons would
-        // be -5.872863313209.
+        // 10y fixed 6% annual 30/360 vs 6m Euribor plus 1bp. The official
+        // cached NPV is -5.872863313209 with at-par coupons within 1e-11 and
+        // -5.872342992212 with indexed coupons.
+        boolean usingAtParCoupons = IborCoupon.Settings.instance().usingAtParCoupons();
+        double cachedNPV = usingAtParCoupons ? -5.872863313209 : -5.872342992212;
         Date saved = Settings.instance.evaluationDate().Date().copy();
         try {
             Date today = new Date(17, Month.JUNE, 2002);
@@ -114,8 +116,8 @@ public class VanillaSwapTest {
                     euribor6m, curve);
             VanillaSwap receiver = makeSwap(VanillaSwap.Type.Receiver, settlement, 10, 0.06, 0.001,
                     euribor6m, curve);
-            assertEquals(-5.872342992212, payer.NPV(), 1.0e-11);
-            assertEquals(5.872342992212, receiver.NPV(), 1.0e-11);
+            assertEquals(cachedNPV, payer.NPV(), 1.0e-11);
+            assertEquals(-cachedNPV, receiver.NPV(), 1.0e-11);
             assertTrue(Math.abs(payer.fairRate() - 0.06) > 1.0e-4);
             assertEquals(payer.fairRate(), receiver.fairRate(), 1.0e-12);
 
@@ -185,42 +187,56 @@ public class VanillaSwapTest {
             assertTrue(maxError <= 1.0e-9);
             assertEquals(0.04496, depositQuote.value(), 0.0);
 
-            // 2 Jan 2025: the 1-year maturity is 6 Jan 2026 and the last
-            // 6-month fixing ends on 7 Jan 2026. A maturity pillar is then
-            // before the date the forward uses, so the next node changes
+            // 2 Jan 2025: the 1-year maturity is 6 Jan 2026. With indexed
+            // coupons the last 6-month coupon's estimation period ends at
+            // the index maturity (7 Jan 2026), so the maturity pillar is
+            // before the date the forward uses; the next node then changes
             // the earlier fair rate and the bootstrap has to pass again.
-            Date rolled = new Date(2, Month.JANUARY, 2025);
-            Settings.instance.evaluationDate().equal(rolled);
-            Date rolledSettlement = target.advance(rolled, 2, TimeUnit.DAYS,
-                    BusinessDayConvention.FOLLOWING, false);
-            SimpleQuote rolledDepositQuote = new SimpleQuote(0.04496);
-            RateHelper rolledDeposit = new DepositRateHelper(
-                    new Handle<>(rolledDepositQuote, true),
-                    new Period(6, TimeUnit.MONTHS),
-                    2, target, BusinessDayConvention.MODIFIED_FOLLOWING, false, depositDayCount);
-            IborIndex rolledIndex = euribor(new FlatForward(rolledSettlement, 0.05, depositDayCount,
-                    Compounding.Continuous, Frequency.ANNUAL));
-            List<RateHelper> maturityPillars = new ArrayList<>();
-            maturityPillars.add(rolledDeposit);
-            List<SimpleQuote> rolledQuotes = new ArrayList<>();
-            for (double[] row : swaps) {
-                SimpleQuote quote = new SimpleQuote(row[1] / 100.0);
-                rolledQuotes.add(quote);
-                maturityPillars.add(new SwapRateHelper(
-                        new Handle<>(quote, true),
-                        new Period((int) row[0], TimeUnit.YEARS),
-                        target, Frequency.ANNUAL, BusinessDayConvention.UNADJUSTED,
-                        new Thirty360(Thirty360.Convention.BondBasis), rolledIndex,
-                        SwapRateHelper.Pillar.MaturityDate));
-            }
-            assertTrue(TimeUtils.less(maturityPillars.get(1).pillarDate(),
-                    maturityPillars.get(1).latestRelevantDate()));
-            PiecewiseYieldCurve retried = new PiecewiseYieldCurve(
-                    rolledSettlement, maturityPillars, depositDayCount);
-            assertTrue(retried.bootstrapIterations() >= 2);
-            for (int i = 0; i < rolledQuotes.size(); i++) {
-                assertEquals(rolledQuotes.get(i).value(), maturityPillars.get(i + 1).impliedQuote(), 1.0e-9);
-                assertEquals(swaps[i][1] / 100.0, rolledQuotes.get(i).value(), 0.0);
+            // This scenario needs indexed coupons: at-par coupons end the
+            // estimation period at the accrual end, on the pillar, so the
+            // global setting is switched and restored around it.
+            boolean savedAtPar = IborCoupon.Settings.instance().usingAtParCoupons();
+            try {
+                IborCoupon.Settings.instance().createIndexedCoupons();
+                Date rolled = new Date(2, Month.JANUARY, 2025);
+                Settings.instance.evaluationDate().equal(rolled);
+                Date rolledSettlement = target.advance(rolled, 2, TimeUnit.DAYS,
+                        BusinessDayConvention.FOLLOWING, false);
+                SimpleQuote rolledDepositQuote = new SimpleQuote(0.04496);
+                RateHelper rolledDeposit = new DepositRateHelper(
+                        new Handle<>(rolledDepositQuote, true),
+                        new Period(6, TimeUnit.MONTHS),
+                        2, target, BusinessDayConvention.MODIFIED_FOLLOWING, false, depositDayCount);
+                IborIndex rolledIndex = euribor(new FlatForward(rolledSettlement, 0.05, depositDayCount,
+                        Compounding.Continuous, Frequency.ANNUAL));
+                List<RateHelper> maturityPillars = new ArrayList<>();
+                maturityPillars.add(rolledDeposit);
+                List<SimpleQuote> rolledQuotes = new ArrayList<>();
+                for (double[] row : swaps) {
+                    SimpleQuote quote = new SimpleQuote(row[1] / 100.0);
+                    rolledQuotes.add(quote);
+                    maturityPillars.add(new SwapRateHelper(
+                            new Handle<>(quote, true),
+                            new Period((int) row[0], TimeUnit.YEARS),
+                            target, Frequency.ANNUAL, BusinessDayConvention.UNADJUSTED,
+                            new Thirty360(Thirty360.Convention.BondBasis), rolledIndex,
+                            SwapRateHelper.Pillar.MaturityDate));
+                }
+                assertTrue(TimeUtils.less(maturityPillars.get(1).pillarDate(),
+                        maturityPillars.get(1).latestRelevantDate()));
+                PiecewiseYieldCurve retried = new PiecewiseYieldCurve(
+                        rolledSettlement, maturityPillars, depositDayCount);
+                assertTrue(retried.bootstrapIterations() >= 2);
+                for (int i = 0; i < rolledQuotes.size(); i++) {
+                    assertEquals(rolledQuotes.get(i).value(),
+                            maturityPillars.get(i + 1).impliedQuote(), 1.0e-9);
+                    assertEquals(swaps[i][1] / 100.0, rolledQuotes.get(i).value(), 0.0);
+                }
+            } finally {
+                if (savedAtPar)
+                    IborCoupon.Settings.instance().createAtParCoupons();
+                else
+                    IborCoupon.Settings.instance().createIndexedCoupons();
             }
         } finally {
             Settings.instance.evaluationDate().equal(saved);

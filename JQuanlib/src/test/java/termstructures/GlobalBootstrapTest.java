@@ -55,9 +55,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * expected pillars and expected zero rates are copied verbatim from the
  * official file; the tolerance is the official 1E-6 (0.01 basis points).
  *
- * <p>The official tests are preconditioned on {@code usingAtParCoupons()}, so
- * this test switches {@link IborCoupon.Settings} to at-par coupons and restores
- * the previous setting afterwards.
+ * <p>The official {@code testGlobalBootstrap},
+ * {@code testGlobalBootstrapPenalty} and
+ * {@code testGlobalBootstrapInitialGuessFn} are preconditioned on
+ * {@code usingAtParCoupons()}; the other two official tests are not. All of
+ * them switch {@link IborCoupon.Settings} to at-par coupons and restore the
+ * previous setting afterwards: at-par is also the Java default, but the
+ * setting is process-wide and not part of {@code SavedSettings}, so pinning it
+ * isolates these tests from each other.
  *
  * <p>JQuant has no settlement-days {@code PiecewiseYieldCurve} constructor, so
  * the official {@code PiecewiseYieldCurve(2, TARGET(), ...)} reference date is

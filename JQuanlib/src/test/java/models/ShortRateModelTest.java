@@ -64,10 +64,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>The fixture data, expected values and tolerances are the official ones.
  * The official cached Hull-White values used here are the at-par coupon ones,
- * so the fixture selects at-par coupons for the class and restores the
- * previous setting afterwards (JQuant's compile-time default is the indexed
- * one). Date and quote mutations are restored by {@link SavedSettings} and
- * the fixing history is cleared before the settings are restored.
+ * so the fixture pins at-par coupons for the class and restores the previous
+ * setting afterwards; at-par is also the Java default, but the setting is
+ * process-wide and not part of {@link SavedSettings}. Date and quote
+ * mutations are restored by {@link SavedSettings} and the fixing history is
+ * cleared before the settings are restored.
  *
  * <p>https://github.com/lballabio/QuantLib/blob/master/test-suite/shortratemodels.cpp
  */

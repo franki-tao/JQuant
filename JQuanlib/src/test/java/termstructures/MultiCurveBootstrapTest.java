@@ -58,6 +58,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code QL_CHECK_CLOSE} assertions use a relative tolerance of 1E-10 and the
  * {@code QL_CHECK_SMALL} assertions an absolute tolerance of 1E-10.
  *
+ * <p>Each test pins {@link IborCoupon.Settings} to at-par coupons and restores
+ * the previous value. At-par is also the Java default, but the setting is
+ * process-wide and not part of {@code SavedSettings}, so the pin isolates the
+ * tests from any indexed setting left elsewhere.
+ *
  * <p>https://github.com/lballabio/QuantLib/blob/master/test-suite/piecewiseyieldcurve.cpp
  */
 public class MultiCurveBootstrapTest {
