@@ -1108,3 +1108,130 @@ body {
   font-size: 11px;
   color: var(--muted);
 }
+
+/* ------------------------------------------------------------------ */
+/* CDS tab: ticket grid, credit nodes, premium cash flows              */
+/* ------------------------------------------------------------------ */
+
+.workbench-grid.cds-grid {
+  grid-template-columns: 380px 1fr;
+}
+
+@media (max-width: 1024px) {
+  .workbench-grid.cds-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bond-metrics-primary.cds-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 1200px) {
+  .bond-metrics-primary.cds-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .bond-metrics-primary.cds-metrics {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cds-pillar-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 9px;
+  background: rgba(9, 16, 29, 0.55);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: var(--font-mono);
+}
+
+.cds-pillar-head,
+.cds-pillar-input-row {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+}
+
+.cds-pillar-head {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.cds-pillar-head span:last-child {
+  text-align: right;
+}
+
+.cds-pillar-input-row select,
+.cds-pillar-input-row input[type='number'] {
+  padding: 4px 6px;
+  font-size: 11.5px;
+}
+
+.cds-pillar-input-row input[type='number'] {
+  text-align: right;
+}
+
+.cds-node-section {
+  margin-top: 10px;
+}
+
+.panel-title-row + .cds-node-section {
+  margin-top: 0;
+}
+
+.cds-node-label {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.cds-node-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.cds-node-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: rgba(9, 16, 29, 0.6);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.cds-node-tenor {
+  color: var(--muted);
+}
+
+.cds-node-value {
+  color: #e2e8f0;
+  font-variant-numeric: tabular-nums;
+}
+
+.cds-cashflow-table {
+  font-size: 11.5px;
+}
+
+.cds-cashflow-table th,
+.cds-cashflow-table td {
+  padding: 5px 8px;
+  white-space: nowrap;
+}

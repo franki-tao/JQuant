@@ -589,3 +589,139 @@ export interface SwaptionPreset {
   volatilityType: SwaptionVolatilityType | string;
   request: EuropeanSwaptionRequest;
 }
+
+export type CdsCreditMode = 'PAR_SPREADS' | 'FLAT_HAZARD';
+
+export type CdsSide = 'BUY_PROTECTION' | 'SELL_PROTECTION';
+
+export type CdsQuoteConvention = 'STANDARD_UPFRONT' | 'PAR_SPREAD';
+
+export type CdsEngine = 'ISDA' | 'MIDPOINT';
+
+export type CdsDateGenerationRule = 'CDS' | 'CDS2015';
+
+export interface CdsPillar {
+  tenor: string;
+  /** Decimal par spread (0.0090 = 90 bp). */
+  parSpread: number;
+}
+
+export interface CdsCreditCurveSpec {
+  currency?: string | null;
+  recoveryRate?: number | null;
+  dayCounter?: string | null;
+  interpolation?: string | null;
+  /** Required and non-empty in PAR_SPREADS mode; ignored for FLAT_HAZARD. */
+  pillars?: CdsPillar[] | null;
+}
+
+export interface CdsSingleNameRequest {
+  evaluationDate: string;
+  /** Presets omit the curve; the workbench always attaches the session curve. */
+  discountCurve?: OisBootstrapRequest | null;
+  creditMode?: CdsCreditMode | string;
+  creditCurve?: CdsCreditCurveSpec | null;
+  flatHazardRate?: number | null;
+  side?: CdsSide | string;
+  notional: number;
+  tenor?: string | null;
+  maturityDate?: string | null;
+  runningCoupon?: number | null;
+  upfront?: number | null;
+  quoteConvention?: CdsQuoteConvention | string;
+  recoveryRate?: number | null;
+  engine?: CdsEngine | string;
+  dateGenerationRule?: CdsDateGenerationRule | string;
+}
+
+export interface CdsDiscountCurveSummary {
+  currency: string;
+  overnightIndex: string;
+  interpolation: string;
+  interpolatorTrait: string;
+  evaluationDate: string;
+  referenceDate: string;
+  curveEnd: string;
+  settlementDays: number;
+  curveDayCounter: string;
+  curveReused: boolean;
+}
+
+export interface CdsCreditCurveSummary {
+  creditMode: string;
+  currency: string;
+  recoveryRate: number;
+  interpolation: string;
+  dayCounter: string;
+  evaluationDate: string;
+  referenceDate: string;
+  /** Null for an unbounded flat hazard. */
+  curveEnd: string | null;
+  pillarCount: number;
+  flatHazardRate: number | null;
+  creditCurveReused: boolean;
+}
+
+export interface CdsPillarRow {
+  tenor: string;
+  parSpread: number;
+}
+
+export interface CdsHazardNode {
+  date: string;
+  hazardRate: number;
+}
+
+export interface CdsCashFlowRow {
+  index: number;
+  paymentDate: string;
+  type: 'PREMIUM' | 'UPFRONT' | 'ACCRUAL_REBATE' | string;
+  amount: number;
+  discountFactor: number;
+  survivalProbability: number;
+  presentValue: number;
+}
+
+export interface CdsSingleNameResponse {
+  evaluationDate: string;
+  side: string;
+  notional: number;
+  tenor: string | null;
+  maturityDate: string;
+  runningCoupon: number;
+  upfront: number;
+  quoteConvention: string;
+  recoveryRate: number;
+  /** Human label from the service: "ISDA" or "Mid-point". */
+  engine: string;
+  dateGenerationRule: string;
+
+  npv: number;
+  fairSpread: number;
+  fairUpfront: number;
+  couponLegNpv: number;
+  defaultLegNpv: number;
+  upfrontNpv: number;
+  accrualRebateNpv: number;
+  riskyPv01: number;
+  /** Null in FLAT_HAZARD mode: there is no par-spread pillar to bump. */
+  cs01: number | null;
+  conventionalSpread: number | null;
+
+  discountCurve: CdsDiscountCurveSummary;
+  creditCurve: CdsCreditCurveSummary;
+  pillars: CdsPillarRow[];
+  hazardNodes: CdsHazardNode[];
+  cashFlows: CdsCashFlowRow[];
+  elapsedMs: number;
+}
+
+export interface CdsPreset {
+  id: string;
+  name: string;
+  description: string;
+  currency: string;
+  overnightIndex: string;
+  creditMode: string;
+  request: CdsSingleNameRequest;
+}

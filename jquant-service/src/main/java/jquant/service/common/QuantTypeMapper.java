@@ -4,6 +4,7 @@ import jquant.Compounding;
 import jquant.time.BusinessDayConvention;
 import jquant.time.Calendar;
 import jquant.time.Date;
+import jquant.time.DateGenerationRule;
 import jquant.time.DayCounter;
 import jquant.time.Frequency;
 import jquant.time.Month;
@@ -13,6 +14,7 @@ import jquant.time.calendars.NullCalendar;
 import jquant.time.calendars.Target;
 import jquant.time.calendars.UnitedKingdom;
 import jquant.time.calendars.UnitedStates;
+import jquant.time.calendars.WeekendsOnly;
 import jquant.time.daycounters.Actual360;
 import jquant.time.daycounters.Actual365Fixed;
 import jquant.time.daycounters.ActualActual;
@@ -68,6 +70,7 @@ public final class QuantTypeMapper {
             case "US_SOFR", "US_SOFR_SETTLEMENT" -> new UnitedStates(UnitedStates.Market.SOFR);
             case "TARGET" -> new Target();
             case "UK", "UNITED_KINGDOM" -> new UnitedKingdom(UnitedKingdom.Market.Settlement);
+            case "WEEKENDS_ONLY", "WEEKENDS" -> new WeekendsOnly();
             case "NULL" -> new NullCalendar();
             default -> throw new IllegalArgumentException("Unsupported calendar: " + code);
         };
@@ -108,6 +111,18 @@ public final class QuantTypeMapper {
             case "PRECEDING" -> BusinessDayConvention.PRECEDING;
             case "UNADJUSTED" -> BusinessDayConvention.UNADJUSTED;
             default -> throw new IllegalArgumentException("Unsupported businessDayConvention: " + code);
+        };
+    }
+
+    public static DateGenerationRule toDateGenerationRule(String code) {
+        if (code == null || code.isBlank()) {
+            return DateGenerationRule.CDS;
+        }
+        return switch (code.trim().toUpperCase()) {
+            case "CDS", "CDS2009", "BIG_BANG" -> DateGenerationRule.CDS;
+            case "CDS2015" -> DateGenerationRule.CDS2015;
+            default -> throw new IllegalArgumentException(
+                    "Unsupported dateGenerationRule: " + code + " (expected CDS or CDS2015)");
         };
     }
 

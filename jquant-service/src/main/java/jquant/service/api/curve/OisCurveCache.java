@@ -6,11 +6,13 @@ import jquant.service.api.curve.dto.OisBootstrapRequest;
 import jquant.service.common.QuantTypeMapper;
 import jquant.termstructures.YieldTermStructure;
 import jquant.termstructures.yield.BootstrapTraits;
+import jquant.termstructures.yield.DiscountCurve;
 import jquant.termstructures.yield.PiecewiseYieldCurve;
 import jquant.time.Date;
 import jquant.time.DayCounter;
 import jquant.time.TimeUtils;
 import jquant.time.calendars.NullCalendar;
+import jquant.time.daycounters.Actual365Fixed;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -82,7 +84,8 @@ public class OisCurveCache {
             }
         }
 
-        return new ResolvedCurve(snapshot.newLocalCurve(), snapshot.summary(), reused);
+        return new ResolvedCurve(
+                snapshot.newLocalCurve(), snapshot.summary(), reused, snapshot.discountNodes());
     }
 
     /**
@@ -97,7 +100,8 @@ public class OisCurveCache {
      */
     public ResolvedCurve resolveUncached(OisBootstrapRequest request) {
         Snapshot snapshot = bootstrapSnapshot(request, settlementDays(request));
-        return new ResolvedCurve(snapshot.newLocalCurve(), snapshot.summary(), false);
+        return new ResolvedCurve(
+                snapshot.newLocalCurve(), snapshot.summary(), false, snapshot.discountNodes());
     }
 
     private static int settlementDays(OisBootstrapRequest request) {
@@ -135,8 +139,50 @@ public class OisCurveCache {
     /**
      * A request-local curve plus the provenance to put in an API response.
      * {@code reused} is true when the bootstrap was skipped.
+     *
+     * <p>{@code discountNodes} is an additive snapshot view of the solved
+     * curve: the reference date (discount 1.0) followed by every bootstrap
+     * node sampled with {@link YieldTermStructure#discount(Date)}. Callers
+     * that need a local {@link DiscountCurve} (for example the CDS ISDA
+     * engine, which rejects the private {@code SnapshotCurve}) can rebuild
+     * one without bootstrapping the OIS pillars a second time.
      */
-    public record ResolvedCurve(YieldTermStructure curve, CurveSummary summary, boolean reused) {
+    public record ResolvedCurve(
+            YieldTermStructure curve,
+            CurveSummary summary,
+            boolean reused,
+            DiscountNodes discountNodes) {
+    }
+
+    /**
+     * Immutable discount-factor nodes sampled from a solved OIS curve.
+     * Dates are sorted, the first date is the curve reference date and the
+     * first discount factor is exactly 1.0, which is what the official
+     * {@link DiscountCurve} requires.
+     */
+    public record DiscountNodes(List<Date> dates, List<Double> discountFactors) {
+        public DiscountNodes {
+            dates = List.copyOf(dates);
+            discountFactors = List.copyOf(discountFactors);
+        }
+
+        /** Rebuilds a fresh request-local log-linear Act/365F discount curve. */
+        public DiscountCurve toDiscountCurve() {
+            return new DiscountCurve(dates, discountFactors, new Actual365Fixed());
+        }
+
+        /**
+         * Cache-key signature for a credit bootstrap that consumes this
+         * discount curve: every date serial and exact factor bit.
+         */
+        public List<Long> signature() {
+            List<Long> result = new ArrayList<>(dates.size() * 2);
+            for (int i = 0; i < dates.size(); i++) {
+                result.add((long) dates.get(i).serialNumber());
+                result.add(Double.doubleToLongBits(discountFactors.get(i)));
+            }
+            return List.copyOf(result);
+        }
     }
 
     public record CurveSummary(
@@ -200,6 +246,7 @@ public class OisCurveCache {
         private final List<Date> nodeDates;
         private final double[] nodeValues;
         private final BootstrapTraits traits;
+        private final DiscountNodes discountNodes;
 
         private Snapshot(
                 String currency,
@@ -212,7 +259,8 @@ public class OisCurveCache {
                 Date curveEnd,
                 List<Date> nodeDates,
                 double[] nodeValues,
-                BootstrapTraits traits) {
+                BootstrapTraits traits,
+                DiscountNodes discountNodes) {
             this.currency = currency;
             this.overnightIndex = overnightIndex;
             this.interpolationCode = interpolationCode;
@@ -224,6 +272,7 @@ public class OisCurveCache {
             this.nodeDates = nodeDates;
             this.nodeValues = nodeValues;
             this.traits = traits;
+            this.discountNodes = discountNodes;
         }
 
         static Snapshot from(OisCurveFactory.BootstrappedOisCurve bootstrapped) {
@@ -236,6 +285,7 @@ public class OisCurveCache {
             double[] values = curve.data().clone();
             OisCurveFactory.ResolvedOvernightIndex index = bootstrapped.resolvedIndex();
             OisCurveFactory.InterpolationSpec interpolation = bootstrapped.interpolation();
+            Date referenceDate = bootstrapped.referenceDate().copy();
             return new Snapshot(
                     index.currency(),
                     index.overnightIndex(),
@@ -243,11 +293,37 @@ public class OisCurveCache {
                     interpolation.traitLabel(),
                     bootstrapped.settlementDays(),
                     QuantTypeMapper.toLocalDate(bootstrapped.evaluationDate()),
-                    bootstrapped.referenceDate().copy(),
+                    referenceDate,
                     curve.maxDate().copy(),
                     List.copyOf(dates),
                     values,
-                    interpolation.traits());
+                    interpolation.traits(),
+                    sampleDiscountNodes(curve, referenceDate, dates));
+        }
+
+        /**
+         * Samples the solved curve at its node dates. The reference date is
+         * always first with a discount factor of exactly 1.0, even when the
+         * bootstrap did not include it in {@code curve.dates()}.
+         */
+        private static DiscountNodes sampleDiscountNodes(
+                PiecewiseYieldCurve curve, Date referenceDate, List<Date> nodeDates) {
+            List<Date> discountDates = new ArrayList<>(nodeDates.size() + 1);
+            List<Double> discountFactors = new ArrayList<>(nodeDates.size() + 1);
+            discountDates.add(referenceDate.copy());
+            discountFactors.add(1.0);
+            for (Date date : nodeDates) {
+                if (date.serialNumber() == referenceDate.serialNumber()) {
+                    continue;
+                }
+                discountDates.add(date.copy());
+                discountFactors.add(curve.discount(date));
+            }
+            return new DiscountNodes(discountDates, discountFactors);
+        }
+
+        DiscountNodes discountNodes() {
+            return discountNodes;
         }
 
         YieldTermStructure newLocalCurve() {
