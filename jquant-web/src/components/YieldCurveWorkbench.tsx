@@ -118,7 +118,18 @@ interface ForwardOverlay {
   values: number[];
 }
 
-export const YieldCurveWorkbench: React.FC = () => {
+interface YieldCurveWorkbenchProps {
+  /**
+   * Called with the exact payload of every successful bootstrap. The App
+   * keeps it as the session curve for the Fixed-Rate Bonds tab. Dirty form
+   * edits and failed bootstraps never notify.
+   */
+  onCurveBootstrapped?: (request: OisBootstrapRequest) => void;
+}
+
+export const YieldCurveWorkbench: React.FC<YieldCurveWorkbenchProps> = ({
+  onCurveBootstrapped,
+}) => {
   const [presets, setPresets] = useState<OisCurvePreset[]>([]);
   const [activePresetId, setActivePresetId] = useState('usd-sofr');
   const [form, setForm] = useState<OisBootstrapRequest>(DEFAULT_REQUEST);
@@ -186,6 +197,9 @@ export const YieldCurveWorkbench: React.FC = () => {
     setError(null);
     try {
       const res = await api.bootstrapOisCurve(payload);
+      // The bootstrap succeeded: publish this exact request as the session
+      // curve before doing anything that could fail separately.
+      onCurveBootstrapped?.(payload);
       if (
         previous &&
         previous.interpolation !== res.interpolation &&

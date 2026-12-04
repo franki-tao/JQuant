@@ -10,13 +10,63 @@ import jquant.time.Date;
 import jquant.time.DayCounter;
 import jquant.time.TimeUtils;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+
 import static jquant.math.CommonUtil.QL_FAIL;
 import static jquant.math.CommonUtil.QL_REQUIRE;
 
 //! %Coupon paying a Libor-type index
 public class IborCoupon extends FloatingRateCoupon {
     // IborCoupon::Settings forward declaration
+    /**
+     * Per-session settings for Ibor coupons.
+     *
+     * <p>Official {@code IborCoupon::Settings} is a {@code Singleton} with its
+     * default {@code Global = false}, i.e. one instance per session
+     * ({@code thread_local} under {@code QL_ENABLE_SESSIONS}). JQuant keeps
+     * {@link #instance()} as a stable facade and stores the at-par flag in a
+     * per-thread stack of states, matching {@link jquant.Settings}:
+     * {@link #openScope()} copies the current flag, {@link #openIsolatedScope()}
+     * starts from the official default (at-par), and {@link #clearThread()}
+     * drops the thread's state.
+     *
+     * <p>The official comments on {@link #createAtParCoupons()} and
+     * {@link #createIndexedCoupons()} are swapped relative to their
+     * implementations; they are kept verbatim as an official quirk. The
+     * methods set the flag to {@code true} and {@code false} respectively.
+     */
     public static final class Settings implements Singleton<Settings> {
+        private static final class State {
+            // Official default (ql/cashflows/iborcoupon.hpp):
+            //   #ifndef QL_USE_INDEXED_COUPON
+            //   bool usingAtParCoupons_ = true;
+            //   #else
+            //   bool usingAtParCoupons_ = false;
+            //   #endif
+            // Java has no QL_USE_INDEXED_COUPON compile switch, so the
+            // official default build (at-par) is the only default.
+            private boolean usingAtParCoupons_ = true;
+
+            private State() {
+            }
+
+            private State(State other) {
+                usingAtParCoupons_ = other.usingAtParCoupons_;
+            }
+        }
+
+        /**
+         * The state stack of the calling thread. The bottom element is the
+         * thread's root state; each open scope pushes one additional state.
+         */
+        private static final ThreadLocal<Deque<State>> states_ =
+                ThreadLocal.withInitial(() -> {
+                    Deque<State> stack = new ArrayDeque<>();
+                    stack.push(new State());
+                    return stack;
+                });
+
         private Settings() {
         }
 
@@ -26,21 +76,89 @@ public class IborCoupon extends FloatingRateCoupon {
             return instance;
         }
 
-        // Official default (ql/cashflows/iborcoupon.hpp):
-        //   #ifndef QL_USE_INDEXED_COUPON
-        //   bool usingAtParCoupons_ = true;
-        // Java has no QL_USE_INDEXED_COUPON compile switch, so the official
-        // default builds at-par coupons.
-        private boolean usingAtParCoupons_ = true;
+        private static State currentState() {
+            return states_.get().peek();
+        }
+
+        /**
+         * Runs a block with a copy of the current flag; closing the scope
+         * restores the previous state. Closing an outer scope first also
+         * discards scopes opened after it, so a later close of those is a
+         * no-op.
+         *
+         * <p>Pooled-thread callers must close the returned scope
+         * (try-with-resources is recommended); otherwise the thread-local
+         * state leaks.
+         */
+        public static Scope openScope() {
+            Deque<State> stack = states_.get();
+            State state = new State(currentState());
+            stack.push(state);
+            return new Scope(state);
+        }
+
+        /**
+         * Runs a block with a fresh official-default state (at-par coupons);
+         * closing the scope restores the previous state. This is the
+         * recommended request boundary on a pooled thread.
+         *
+         * <p>Pooled-thread callers must close the returned scope.
+         */
+        public static Scope openIsolatedScope() {
+            Deque<State> stack = states_.get();
+            State state = new State();
+            stack.push(state);
+            return new Scope(state);
+        }
+
+        /**
+         * Drops the calling thread's settings state, including any open
+         * scopes. A subsequent access lazily creates a fresh default root
+         * state. Open scopes from before the call can no longer restore
+         * anything and their close is a no-op.
+         */
+        public static void clearThread() {
+            states_.remove();
+        }
+
+        /**
+         * Handle returned by {@link #openScope()} and
+         * {@link #openIsolatedScope()}. {@link #close()} pops the scope once;
+         * a second call is a no-op.
+         */
+        public static final class Scope implements AutoCloseable {
+            private final State state_;
+            private boolean closed_ = false;
+
+            private Scope(State state) {
+                state_ = state;
+            }
+
+            @Override
+            public void close() {
+                if (closed_)
+                    return;
+                closed_ = true;
+                Deque<State> stack = states_.get();
+                if (!stack.contains(state_))
+                    return; // the thread state was cleared while this scope was open
+                // Drop scopes opened after this one (out-of-order close), then
+                // this scope itself. Never removes the thread's root state.
+                while (!stack.isEmpty() && stack.peek() != state_)
+                    stack.pop();
+                if (!stack.isEmpty())
+                    stack.pop();
+            }
+        }
 
         //! When called, IborCoupons are created as indexed coupons instead of par coupons.
         public void createAtParCoupons() {
-            usingAtParCoupons_ = true;
+            currentState().usingAtParCoupons_ = true;
         }
 
         //! When called, IborCoupons are created as par coupons instead of indexed coupons.
         public void createIndexedCoupons() {
-            usingAtParCoupons_ = false;
+            currentState().usingAtParCoupons_ = false;
         }
 
         /*! If true the IborCoupons are created as par coupons and vice versa.
@@ -49,7 +167,7 @@ public class IborCoupon extends FloatingRateCoupon {
             this follows the official default build and returns true unless it has been
             overwritten. */
         public boolean usingAtParCoupons() {
-            return usingAtParCoupons_;
+            return currentState().usingAtParCoupons_;
         }
     }
 

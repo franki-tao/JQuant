@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
+import jquant.service.api.curve.dto.OisBootstrapRequest;
 
 import java.time.LocalDate;
 
@@ -46,6 +47,18 @@ public record FixedRateBondRequest(
         String compounding,
 
         @Schema(description = "Payment business day convention: MODIFIED_FOLLOWING, FOLLOWING, PRECEDING, UNADJUSTED", example = "MODIFIED_FOLLOWING")
-        String businessDayConvention
+        String businessDayConvention,
+
+        @Schema(description = "Discount mode: FLAT uses discountRate; OIS_CURVE bootstraps and discounts on discountCurve. "
+                + "When omitted, OIS_CURVE is inferred if discountCurve is present, otherwise FLAT.",
+                example = "OIS_CURVE")
+        String discountMode,
+
+        @Schema(description = "OIS curve definition used for discounting when discountMode is OIS_CURVE")
+        OisBootstrapRequest discountCurve,
+
+        @Schema(description = "Optional observed clean price per 100 face. When present, the response reports its Z-spread.",
+                example = "99.5")
+        Double marketCleanPrice
 ) {
 }
