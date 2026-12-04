@@ -2,6 +2,7 @@ package jquant.service.execution;
 
 import jakarta.annotation.PreDestroy;
 import jquant.SavedSettings;
+import jquant.Settings;
 import jquant.indexes.IndexManager;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -15,13 +16,21 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 
 /**
- * Serializes JQuanlib calculations and restores global state ({@code Settings}
- * and {@code IndexManager}) after every request.
+ * Serializes JQuanlib calculations on a single pricing thread and isolates
+ * each request's {@link Settings} evaluation context.
  *
- * <p>Because JQuanlib currently uses process-wide singletons for evaluation
- * date, observable settings, and historical fixings, all pricing endpoints
- * execute through this guard. Once JQuanlib supports thread-isolated
- * evaluation contexts, only this class needs to change.
+ * <p>Each task runs inside {@link Settings#openIsolatedScope()}, so a reused
+ * worker starts from official defaults (a raw-null evaluation date reads as
+ * today) rather than inheriting the previous request's evaluation date.
+ * {@link Settings.Scope#close()} is called in {@code finally} and is
+ * idempotent. {@link IndexManager} histories are still process-wide and are
+ * cleared after every request. {@link SavedSettings} is kept as a
+ * belt-and-suspenders snapshot of the isolated scope.
+ *
+ * <p>{@link IndexManager} and {@code IborCoupon.Settings} remain process-wide,
+ * so this guard keeps a single-thread executor and a request timeout. Do not
+ * introduce a thread pool until those are isolated as well. On shutdown the
+ * worker calls {@link Settings#clearThread()} before the executor is stopped.
  */
 @Component
 public class QuantExecutionGuard {
@@ -40,12 +49,14 @@ public class QuantExecutionGuard {
 
     public <T> T execute(Supplier<T> task) {
         Future<T> future = executor.submit(() -> {
+            Settings.Scope scope = Settings.openIsolatedScope();
             SavedSettings saved = new SavedSettings();
             try {
                 return task.get();
             } finally {
                 IndexManager.Instance.clearHistories();
                 saved.restore();
+                scope.close();
             }
         });
 
@@ -71,6 +82,13 @@ public class QuantExecutionGuard {
 
     @PreDestroy
     public void shutdown() {
-        executor.shutdownNow();
+        try {
+            long waitSeconds = Math.min(5, Math.max(1, timeoutSeconds));
+            executor.submit(Settings::clearThread).get(waitSeconds, TimeUnit.SECONDS);
+        } catch (Exception ignored) {
+            // Still shut the worker down; leftover thread-local state dies with it.
+        } finally {
+            executor.shutdownNow();
+        }
     }
 }

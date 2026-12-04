@@ -195,6 +195,89 @@ export interface OisCurvePreset extends PresetItem<OisBootstrapRequest> {
 
 
 
+
+export type SwapProductType = 'OIS' | 'VANILLA_IRS';
+
+export type SwapSide = 'PAY_FIXED' | 'RECEIVE_FIXED';
+
+export interface SwapAnalyzeRequest {
+  evaluationDate: string;
+  productType: SwapProductType | string;
+  currency: string;
+  overnightIndex: string;
+  interpolation: OisInterpolation | string;
+  settlementDays: number;
+  quotes: OisQuote[];
+  tenor?: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  notional: number;
+  fixedRate?: number | null;
+  solvePar?: boolean;
+  side: SwapSide | string;
+  fixedFrequency?: string | null;
+  floatingFrequency?: string | null;
+  fixedDayCounter?: string | null;
+  calendar?: string | null;
+  businessDayConvention?: string | null;
+  iborTenor?: string | null;
+  dv01BumpBps?: number;
+}
+
+export interface SwapCashFlowRow {
+  index: number;
+  paymentDate: string;
+  accrualStart: string | null;
+  accrualEnd: string | null;
+  type: 'FIXED' | 'OVERNIGHT' | 'FLOATING' | string;
+  rate: number | null;
+  amount: number;
+  discountFactor: number;
+  presentValue: number;
+}
+
+export interface SwapAnalyzeResponse {
+  evaluationDate: string;
+  referenceDate: string;
+  startDate: string;
+  maturityDate: string;
+  productType: string;
+  currency: string;
+  overnightIndex: string;
+  floatingIndex: string;
+  curveAssumption: string;
+  interpolation: string;
+  side: string;
+  notional: number;
+  fixedRate: number;
+  fairRate: number;
+  npv: number;
+  fixedLegNpv: number;
+  floatingLegNpv: number;
+  pv01: number;
+  dv01: number;
+  dv01BumpBps: number;
+  dv01Method: string;
+  fixedFrequency: string;
+  floatingFrequency: string;
+  fixedDayCounter: string;
+  calendar: string;
+  businessDayConvention: string;
+  settlementDays: number;
+  cashFlows: SwapCashFlowRow[];
+  elapsedMs: number;
+}
+
+export interface SwapPreset {
+  id: string;
+  name: string;
+  description: string;
+  currency: string;
+  overnightIndex: string;
+  productType: string;
+  request: SwapAnalyzeRequest;
+}
+
 export interface ConvertibleAnalyzeRequest {
   evaluationDate: string;
   issueDate: string;
