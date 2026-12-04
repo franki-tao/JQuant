@@ -3,10 +3,11 @@ import { api } from './api/client';
 import type { HealthResponse, OisBootstrapRequest } from './types/api';
 import { BondWorkbench } from './components/BondWorkbench';
 import { OptionLab } from './components/OptionLab';
+import { SwaptionWorkbench } from './components/SwaptionWorkbench';
 import { YieldCurveWorkbench } from './components/YieldCurveWorkbench';
 import { ConvertibleCallableLab } from './components/ConvertibleCallableLab';
 
-type ActiveTab = 'curves' | 'convertibles' | 'bonds' | 'options';
+type ActiveTab = 'curves' | 'convertibles' | 'bonds' | 'swaptions' | 'options';
 
 export const App: React.FC = () => {
   const [tab, setTab] = useState<ActiveTab>('curves');
@@ -67,6 +68,13 @@ export const App: React.FC = () => {
           </button>
           <button
             type="button"
+            className={`nav-tab ${tab === 'swaptions' ? 'active' : ''}`}
+            onClick={() => setTab('swaptions')}
+          >
+            Swaptions
+          </button>
+          <button
+            type="button"
             className={`nav-tab ${tab === 'options' ? 'active' : ''}`}
             onClick={() => setTab('options')}
           >
@@ -97,6 +105,8 @@ export const App: React.FC = () => {
           <ConvertibleCallableLab />
         ) : tab === 'bonds' ? (
           <BondWorkbench sharedCurve={bootstrappedCurve} />
+        ) : tab === 'swaptions' ? (
+          <SwaptionWorkbench sharedCurve={bootstrappedCurve} />
         ) : (
           <OptionLab />
         )}

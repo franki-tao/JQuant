@@ -1045,3 +1045,66 @@ body {
 .analytics-cell .metric-v {
   font-size: 14px;
 }
+
+/* ------------------------------------------------------------------ */
+/* Swaptions tab: ticket grid, ATM surface                             */
+/* ------------------------------------------------------------------ */
+
+.workbench-grid.swaption-grid {
+  grid-template-columns: 380px 1fr;
+}
+
+@media (max-width: 1024px) {
+  .workbench-grid.swaption-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bond-metrics-primary.swaption-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 1200px) {
+  .bond-metrics-primary.swaption-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .bond-metrics-primary.swaption-metrics {
+    grid-template-columns: 1fr;
+  }
+}
+
+.preset-disclaimer {
+  margin: -8px 0 12px;
+}
+
+.vol-grid {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.vol-grid th,
+.vol-grid td {
+  padding: 5px 8px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.vol-grid th:first-child,
+.vol-grid td:first-child {
+  text-align: left;
+}
+
+.vol-grid td.priced-cell {
+  background: rgba(52, 211, 153, 0.13);
+  color: #d1fae5;
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.35);
+}
+
+.vol-grid-note {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
