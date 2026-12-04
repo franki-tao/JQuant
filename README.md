@@ -56,6 +56,8 @@ On Windows, start the workbench with `start-jquant.bat` in the repository root. 
 - Workbench UI: <http://localhost:5173>
 - Swagger / OpenAPI: <http://localhost:8080/swagger-ui.html>
 
+A step-by-step English walkthrough of the four workbench tabs, with screenshots and the demo results, is in the [Workbench Tutorial](docs/workbench-tutorial.md).
+
 ## Tests
 
 As of 3 December 2026, 14:36 Asia/Shanghai, the JQuanlib full suite is **1100/0/0/0**. Official cases are ported under official method names; expected values and tolerances are not relaxed. Official relative-comparison macros are treated as percentage-relative.
