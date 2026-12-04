@@ -13,10 +13,8 @@ import java.util.List;
  * {@code setCouponPricer} helper in
  * {@code ql/cashflows/equitycashflow.{hpp,cpp}}.
  *
- * <p>The official {@code EquityQuantoCashFlowPricer} and
- * {@code QuantoTermStructure} are intentionally not ported: the total-return
- * swap suite never attaches a quanto pricer, and a stub could alter default
- * pricing.
+ * <p>The quanto pricer used by the official equity cash-flow suite is ported
+ * as {@link EquityQuantoCashFlowPricer}.
  *
  * <p>https://github.com/lballabio/QuantLib/blob/master/ql/cashflows/equitycashflow.hpp
  * <p>https://github.com/lballabio/QuantLib/blob/master/ql/cashflows/equitycashflow.cpp
