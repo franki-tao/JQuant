@@ -66,6 +66,7 @@ public final class QuantTypeMapper {
         }
         return switch (code.toUpperCase()) {
             case "US_GOV", "US_GOVERNMENT_BOND" -> new UnitedStates(UnitedStates.Market.GovernmentBond);
+            case "US_NYSE", "NYSE" -> new UnitedStates(UnitedStates.Market.NYSE);
             case "US_SETTLEMENT" -> new UnitedStates(UnitedStates.Market.Settlement);
             case "US_SOFR", "US_SOFR_SETTLEMENT" -> new UnitedStates(UnitedStates.Market.SOFR);
             case "TARGET" -> new Target();

@@ -6,6 +6,9 @@ import type {
   CdsSingleNameResponse,
   ConvertibleAnalyzeRequest,
   ConvertibleAnalyzeResponse,
+  EquityTrsPreset,
+  EquityTrsRequest,
+  EquityTrsResponse,
   EuropeanSwaptionRequest,
   EuropeanSwaptionResponse,
   FixedRateBondRequest,
@@ -106,6 +109,15 @@ export const api = {
 
   analyzeSingleNameCds: (payload: CdsSingleNameRequest) =>
     requestJson<CdsSingleNameResponse>('/api/v1/cds/single-name/analyze', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getEquityTrsPresets: () =>
+    requestJson<EquityTrsPreset[]>('/api/v1/equity-trs/presets'),
+
+  analyzeEquityTrs: (payload: EquityTrsRequest) =>
+    requestJson<EquityTrsResponse>('/api/v1/equity-trs/analyze', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
