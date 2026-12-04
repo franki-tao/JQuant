@@ -4,6 +4,8 @@ import jquant.CashFlow;
 import jquant.Compounding;
 import jquant.Handle;
 import jquant.InterestRate;
+import jquant.Quote;
+import jquant.RelinkableHandle;
 import jquant.SavedSettings;
 import jquant.Settings;
 import jquant.cashflows.CashFlows;
@@ -15,9 +17,12 @@ import jquant.instruments.Bond;
 import jquant.instruments.FixedRateBond;
 import jquant.instruments.ZeroCouponBond;
 import jquant.pricingengines.DiscountingBondEngine;
+import jquant.pricingengines.RiskyBondEngine;
 import jquant.pricingengines.bond.BondFunctions;
 import jquant.quotes.SimpleQuote;
+import jquant.termstructures.DefaultProbabilityTermStructure;
 import jquant.termstructures.YieldTermStructure;
+import jquant.termstructures.credit.FlatHazardRate;
 import jquant.termstructures.yield.FlatForward;
 import jquant.time.BusinessDayConvention;
 import jquant.time.Calendar;
@@ -64,8 +69,8 @@ import static org.junit.jupiter.api.Assertions.fail;
  * {@code testYieldWithLongFirstCouponAndQuasiPeriods},
  * {@code testThirty360BondWithSettlementOn31st}, {@code testExCouponGilt},
  * {@code testExCouponAustralianBond}, {@code testBondFromScheduleWithDateVector},
- * {@code testFixedBondWithGivenDates} and
- * {@code testFixedRateBondWithArbitrarySchedule}.
+ * {@code testFixedBondWithGivenDates}, {@code testRiskyBondWithGivenDates}
+ * and {@code testFixedRateBondWithArbitrarySchedule}.
  *
  * <p>The methods whose names start with {@code engineering} are <b>not</b>
  * official BOOST ports; each is labelled in its own Javadoc.
@@ -1477,6 +1482,68 @@ public class BondsTest {
         calculated = bond3Copy.cleanPrice();
         assertEquals(expected, calculated, tolerance,
                 "failed to reproduce cached price: calculated " + calculated
+                        + ", expected " + expected + ", error " + (expected - calculated));
+    }
+
+    /**
+     * Official {@code testRiskyBondWithGivenDates}. The official test also
+     * builds an unused {@code notionals} vector before constructing the bond
+     * with {@code vars.faceAmount}; it is kept here for fidelity.
+     */
+    @Test
+    public void testRiskyBondWithGivenDates() {
+        // Official testRiskyBondWithGivenDates: survival-weighted coupons and
+        // recovery paid at the middle of each coupon period.
+        CommonVars vars = new CommonVars();
+
+        Date today = new Date(22, Month.NOVEMBER, 2005);
+        Settings.instance.evaluationDate().equal(today);
+
+        // Probability structure
+        Handle<Quote> hazardRate = new Handle<>(new SimpleQuote(0.1), true);
+        Handle<DefaultProbabilityTermStructure> defaultProbability = new Handle<>(
+                new FlatHazardRate(0, new Target(), hazardRate, new Actual360()), true);
+
+        // Yield term structure
+        RelinkableHandle<YieldTermStructure> riskFree = new RelinkableHandle<>();
+        riskFree.linkTo(new FlatForward(today, 0.02, new Actual360()), true);
+
+        Schedule sch1 = new Schedule(
+                new Date(30, Month.NOVEMBER, 2004),
+                new Date(30, Month.NOVEMBER, 2008), new Period(Frequency.SEMIANNUAL),
+                new UnitedStates(UnitedStates.Market.GovernmentBond),
+                BusinessDayConvention.UNADJUSTED, BusinessDayConvention.UNADJUSTED,
+                DateGenerationRule.BACKWARD, false, new Date(), new Date());
+
+        // Create bond
+        int settlementDays = 1;
+        // Official quirk: this vector is built and never used; the bond is
+        // constructed with vars.faceAmount below.
+        double[] notionals = {0.0167, 0.023, 0.03234, 0.034, 0.038, 0.042, 0.047, 0.053};
+
+        double[] couponRates = {0.02875, 0.03, 0.03125, 0.0325};
+        double recoveryRate = 0.4;
+
+        FixedRateBond bond = new FixedRateBond(
+                settlementDays, vars.faceAmount, sch1, couponRates,
+                new ActualActual(ActualActual.Convention.ISMA),
+                BusinessDayConvention.MODIFIED_FOLLOWING, 100.0,
+                new Date(20, Month.NOVEMBER, 2004));
+
+        // Create engine
+        bond.setPricingEngine(new RiskyBondEngine(defaultProbability, recoveryRate, riskFree));
+
+        double expected = 888458.819055;
+        double calculated = bond.NPV();
+        double tolerance = 1.0e-6;
+        assertEquals(expected, calculated, tolerance,
+                "Failed to reproduce risky bond NPV: calculated " + calculated
+                        + ", expected " + expected + ", error " + (expected - calculated));
+
+        expected = 87.407883;
+        calculated = bond.cleanPrice();
+        assertEquals(expected, calculated, tolerance,
+                "Failed to reproduce risky bond price: calculated " + calculated
                         + ", expected " + expected + ", error " + (expected - calculated));
     }
 

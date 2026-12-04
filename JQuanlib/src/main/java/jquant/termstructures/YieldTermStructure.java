@@ -24,7 +24,9 @@ public abstract class YieldTermStructure extends TermStructure {
     private List<Date> jumpDates_;
     private List<Double> jumpTimes_;
     private int nJumps_ = 0;
-    private Date latestReference_;
+    // Official latestReference_ is a default-constructed (null) Date; Java
+    // needs an actual object so the null-date comparison in update() works.
+    private Date latestReference_ = new Date();
 
     /*! \name Constructors
         See the TermStructure documentation for issues regarding

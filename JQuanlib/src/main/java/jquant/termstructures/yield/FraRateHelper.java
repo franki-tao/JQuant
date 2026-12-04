@@ -127,6 +127,37 @@ public class FraRateHelper extends RelativeDateRateHelper {
     }
 
     /**
+     * Official Period-based index constructor; dates follow the index. This is
+     * the constructor the official rate-helper tests use for yearly periods.
+     */
+    public FraRateHelper(Handle<Quote> rate,
+                         Period periodToStart,
+                         IborIndex iborIndex,
+                         Pillar pillar,
+                         Date customPillarDate,
+                         boolean useIndexedCoupon) {
+        super(rate);
+        QL_REQUIRE(iborIndex != null, "null ibor index");
+        periodToStart_ = periodToStart.clone();
+        tenor_ = iborIndex.tenor();
+        fixingDays_ = iborIndex.fixingDays();
+        calendar_ = iborIndex.fixingCalendar();
+        convention_ = iborIndex.businessDayConvention();
+        endOfMonth_ = iborIndex.endOfMonth();
+        dayCounter_ = iborIndex.dayCounter();
+        pillarChoice_ = pillar;
+        useIndexedCoupon_ = useIndexedCoupon;
+        iborIndex_ = iborIndex.clone(termStructureHandle_);
+        // We want to be notified of changes of fixings, but we don't want
+        // notifications from the relinkable handle (they would interfere with
+        // bootstrapping).
+        iborIndex_.unregisterWith(termStructureHandle_.get());
+        registerWith(iborIndex_);
+        pillarDate_ = customPillarDate != null ? customPillarDate : new Date();
+        initializeDates();
+    }
+
+    /**
      * Official dated constructor. As in QuantLib, the dates are not relative
      * to the evaluation date ({@code updateDates_ = false}).
      */
