@@ -15,6 +15,9 @@ import jquant.pricingengines.bond.BondFunctions;
 import jquant.quotes.SimpleQuote;
 import jquant.service.api.bond.dto.FixedRateBondRequest;
 import jquant.service.api.bond.dto.FixedRateBondResponse;
+import jquant.service.api.curve.OisCurveCache;
+import jquant.service.api.curve.OisCurveFactory;
+import jquant.service.api.curve.dto.OisBootstrapRequest;
 import jquant.service.common.QuantTypeMapper;
 import jquant.service.execution.QuantExecutionGuard;
 import jquant.termstructures.YieldTermStructure;
@@ -32,22 +35,53 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 @Service
 public class BondPricingService {
 
-    private final QuantExecutionGuard executionGuard;
+    private static final double DV01_BUMP_BPS = 1.0;
+    private static final String FLAT_DV01_METHOD =
+            "central ±" + formatBump(DV01_BUMP_BPS) + "bp parallel flat discount-rate bump";
+    private static final String OIS_DV01_METHOD =
+            "central ±" + formatBump(DV01_BUMP_BPS) + "bp parallel OIS quote bump";
 
-    public BondPricingService(QuantExecutionGuard executionGuard) {
+    private final QuantExecutionGuard executionGuard;
+    private final OisCurveCache oisCurveCache;
+
+    public BondPricingService(QuantExecutionGuard executionGuard, OisCurveCache oisCurveCache) {
         this.executionGuard = executionGuard;
+        this.oisCurveCache = oisCurveCache;
+    }
+
+    private enum DiscountMode {
+        FLAT,
+        OIS_CURVE
     }
 
     public FixedRateBondResponse analyzeFixedRateBond(FixedRateBondRequest req) {
         if (!req.maturityDate().isAfter(req.issueDate())) {
             throw new IllegalArgumentException("maturityDate must be strictly after issueDate");
         }
-        return executionGuard.execute(() -> computeFixedRateBond(req));
+        if (req.marketCleanPrice() != null
+                && (!Double.isFinite(req.marketCleanPrice()) || req.marketCleanPrice() <= 0.0)) {
+            throw new IllegalArgumentException("marketCleanPrice must be a positive finite number");
+        }
+
+        DiscountMode mode = resolveDiscountMode(req);
+        OisBootstrapRequest curveRequest = null;
+        if (mode == DiscountMode.FLAT) {
+            if (!Double.isFinite(req.discountRate())) {
+                throw new IllegalArgumentException("discountRate must be a finite number");
+            }
+        } else {
+            curveRequest = normalizeCurveRequest(req);
+            OisCurveFactory.validateRequest(curveRequest);
+        }
+
+        OisBootstrapRequest resolvedCurveRequest = curveRequest;
+        return executionGuard.execute(() -> computeFixedRateBond(req, mode, resolvedCurveRequest));
     }
 
     public List<Map<String, Object>> presets() {
@@ -69,7 +103,10 @@ public class BondPricingService {
                                 "ACT_ACT_ISMA",
                                 "US_GOV",
                                 "COMPOUNDED",
-                                "MODIFIED_FOLLOWING"
+                                "MODIFIED_FOLLOWING",
+                                null,
+                                null,
+                                null
                         )
                 ),
                 Map.of(
@@ -89,7 +126,10 @@ public class BondPricingService {
                                 "THIRTY_360_USA",
                                 "US_SETTLEMENT",
                                 "COMPOUNDED",
-                                "MODIFIED_FOLLOWING"
+                                "MODIFIED_FOLLOWING",
+                                null,
+                                null,
+                                null
                         )
                 ),
                 Map.of(
@@ -109,13 +149,67 @@ public class BondPricingService {
                                 "ACT_ACT_ISMA",
                                 "TARGET",
                                 "COMPOUNDED",
-                                "MODIFIED_FOLLOWING"
+                                "MODIFIED_FOLLOWING",
+                                null,
+                                null,
+                                null
                         )
                 )
         );
     }
 
-    private FixedRateBondResponse computeFixedRateBond(FixedRateBondRequest req) {
+    private DiscountMode resolveDiscountMode(FixedRateBondRequest req) {
+        String mode = req.discountMode();
+        if (mode == null || mode.isBlank()) {
+            return req.discountCurve() != null ? DiscountMode.OIS_CURVE : DiscountMode.FLAT;
+        }
+        return switch (mode.trim().toUpperCase(Locale.ROOT)) {
+            case "FLAT" -> DiscountMode.FLAT;
+            case "OIS_CURVE" -> {
+                if (req.discountCurve() == null) {
+                    throw new IllegalArgumentException(
+                            "discountCurve is required when discountMode is OIS_CURVE");
+                }
+                yield DiscountMode.OIS_CURVE;
+            }
+            default -> throw new IllegalArgumentException(
+                    "Unsupported discountMode: " + mode + " (expected FLAT or OIS_CURVE)");
+        };
+    }
+
+    /**
+     * Fills a missing curve evaluation date from the bond and rejects a
+     * mismatch. The OIS curve reference date is the evaluation date, so a
+     * bond settling at T+n on a curve with any settlement basis still
+     * discounts at a non-negative time; the curve's own settlement days are
+     * left untouched.
+     */
+    private OisBootstrapRequest normalizeCurveRequest(FixedRateBondRequest req) {
+        OisBootstrapRequest curve = req.discountCurve();
+        if (curve.settlementDays() != null && curve.settlementDays() < 0) {
+            throw new IllegalArgumentException("discountCurve.settlementDays must be zero or positive");
+        }
+        LocalDate curveEvaluationDate = curve.evaluationDate();
+        if (curveEvaluationDate == null) {
+            curveEvaluationDate = req.evaluationDate();
+        } else if (!curveEvaluationDate.equals(req.evaluationDate())) {
+            throw new IllegalArgumentException(
+                    "discountCurve.evaluationDate (" + curveEvaluationDate
+                            + ") must match the bond evaluationDate (" + req.evaluationDate() + ")");
+        }
+        return new OisBootstrapRequest(
+                curveEvaluationDate,
+                curve.currency(),
+                curve.overnightIndex(),
+                curve.interpolation(),
+                curve.settlementDays(),
+                curve.quotes());
+    }
+
+    private FixedRateBondResponse computeFixedRateBond(
+            FixedRateBondRequest req,
+            DiscountMode mode,
+            OisBootstrapRequest curveRequest) {
         long startNanos = System.nanoTime();
 
         Date evalDate = QuantTypeMapper.toQuantDate(req.evaluationDate());
@@ -152,15 +246,50 @@ public class BondPricingService {
                 req.redemption(),
                 issueDate);
 
-        SimpleQuote rateQuote = new SimpleQuote(req.discountRate());
-        FlatForward discountCurve = new FlatForward(
-                evalDate,
-                new Handle<>(rateQuote, true),
-                dayCounter,
-                compounding,
-                frequency);
-        RelinkableHandle<YieldTermStructure> curveHandle = new RelinkableHandle<>(discountCurve, true);
-        bond.setPricingEngine(new DiscountingBondEngine(curveHandle));
+        YieldTermStructure discountCurve;
+        RelinkableHandle<YieldTermStructure> curveHandle;
+        FixedRateBondResponse.DiscountCurveSummary curveSummary = null;
+        BumpResult bump;
+
+        if (mode == DiscountMode.FLAT) {
+            SimpleQuote rateQuote = new SimpleQuote(req.discountRate());
+            FlatForward flatCurve = new FlatForward(
+                    evalDate,
+                    new Handle<>(rateQuote, true),
+                    dayCounter,
+                    compounding,
+                    frequency);
+            discountCurve = flatCurve;
+            curveHandle = new RelinkableHandle<>(flatCurve, true);
+            bond.setPricingEngine(new DiscountingBondEngine(curveHandle));
+
+            QuoteBumpRevalue.Result result =
+                    QuoteBumpRevalue.centralPvChangeForRateQuotes(bond, rateQuote);
+            bump = new BumpResult(result.bump(), result.basePv(), result.upPv(), result.downPv());
+        } else {
+            OisCurveCache.ResolvedCurve resolved = oisCurveCache.resolve(curveRequest);
+            if (req.maturityDate().isAfter(resolved.summary().curveEnd())) {
+                throw new IllegalArgumentException(
+                        "bond maturity " + req.maturityDate()
+                                + " is past the curve end " + resolved.summary().curveEnd()
+                                + "; use a shorter maturity or extend the quote set");
+            }
+            discountCurve = resolved.curve();
+            curveHandle = new RelinkableHandle<>(discountCurve, true);
+            bond.setPricingEngine(new DiscountingBondEngine(curveHandle));
+            curveSummary = new FixedRateBondResponse.DiscountCurveSummary(
+                    resolved.summary().currency(),
+                    resolved.summary().overnightIndex(),
+                    resolved.summary().interpolation(),
+                    resolved.summary().interpolatorTrait(),
+                    resolved.summary().evaluationDate(),
+                    resolved.summary().referenceDate(),
+                    resolved.summary().curveEnd(),
+                    resolved.summary().settlementDays(),
+                    resolved.summary().curveDayCounter(),
+                    resolved.reused());
+            bump = quoteBumpOnOisCurve(bond, curveHandle, discountCurve, curveRequest);
+        }
 
         Date settlementDate = bond.settlementDate();
         double cleanPrice = bond.cleanPrice();
@@ -193,9 +322,23 @@ public class BondPricingService {
                 compounding,
                 frequency,
                 settlementDate);
-
-        QuoteBumpRevalue.Result bumpResult =
-                QuoteBumpRevalue.centralPvChangeForRateQuotes(bond, rateQuote);
+        double parZSpread = BondFunctions.zSpread(
+                bond,
+                new Bond.Price(100.0, Bond.Price.Type.CLEAN),
+                discountCurve,
+                compounding,
+                frequency,
+                settlementDate);
+        Double marketZSpread = null;
+        if (req.marketCleanPrice() != null) {
+            marketZSpread = BondFunctions.zSpread(
+                    bond,
+                    new Bond.Price(req.marketCleanPrice(), Bond.Price.Type.CLEAN),
+                    discountCurve,
+                    compounding,
+                    frequency,
+                    settlementDate);
+        }
 
         List<FixedRateBondResponse.CashFlowRow> cashFlowRows = new ArrayList<>();
         int idx = 1;
@@ -245,15 +388,94 @@ public class BondPricingService {
                 yvbp,
                 zSpread * 10_000.0,
                 new FixedRateBondResponse.QuoteBumpSummary(
-                        bumpResult.bump() * 10_000.0,
-                        bumpResult.basePv(),
-                        bumpResult.upPv(),
-                        bumpResult.downPv(),
-                        bumpResult.centralPvChange(),
-                        bumpResult.upDelta(),
-                        bumpResult.downDelta()),
+                        bump.bump() * 10_000.0,
+                        bump.basePv(),
+                        bump.upPv(),
+                        bump.downPv(),
+                        bump.centralPvChange(),
+                        bump.upDelta(),
+                        bump.downDelta()),
                 cashFlowRows,
                 curvePoints,
-                elapsedMs);
+                elapsedMs,
+                mode.name(),
+                curveSummary,
+                parZSpread * 10_000.0,
+                req.marketCleanPrice(),
+                marketZSpread == null ? null : marketZSpread * 10_000.0,
+                mode == DiscountMode.FLAT ? FLAT_DV01_METHOD : OIS_DV01_METHOD);
+    }
+
+    /**
+     * Central ±1bp parallel bump of every OIS quote. The base curve is the
+     * cached market curve; the two shifted curves are bootstrapped
+     * request-locally through {@link OisCurveCache#resolveUncached} and are
+     * never inserted into the market LRU, so a DV01 calculation cannot evict
+     * live curves. Neither the base snapshot nor the base local curve is
+     * mutated: the bond is relinked to each bumped curve and back in a
+     * {@code finally} block.
+     */
+    private BumpResult quoteBumpOnOisCurve(
+            FixedRateBond bond,
+            RelinkableHandle<YieldTermStructure> curveHandle,
+            YieldTermStructure baseCurve,
+            OisBootstrapRequest curveRequest) {
+        double bumpSize = DV01_BUMP_BPS * 1.0e-4;
+        double basePv = bond.settlementValue();
+
+        YieldTermStructure upCurve =
+                oisCurveCache.resolveUncached(shiftQuotes(curveRequest, bumpSize)).curve();
+        YieldTermStructure downCurve =
+                oisCurveCache.resolveUncached(shiftQuotes(curveRequest, -bumpSize)).curve();
+
+        double upPv;
+        double downPv;
+        try {
+            curveHandle.linkTo(upCurve, false);
+            upPv = bond.settlementValue();
+            curveHandle.linkTo(downCurve, false);
+            downPv = bond.settlementValue();
+        } finally {
+            curveHandle.linkTo(baseCurve, true);
+        }
+        if (!Double.isFinite(upPv) || !Double.isFinite(downPv)) {
+            throw new IllegalArgumentException("DV01 bump-and-revalue produced a non-finite settlement value");
+        }
+        return new BumpResult(bumpSize, basePv, upPv, downPv);
+    }
+
+    private static OisBootstrapRequest shiftQuotes(OisBootstrapRequest request, double delta) {
+        List<OisBootstrapRequest.Quote> quotes = new ArrayList<>(request.quotes().size());
+        for (OisBootstrapRequest.Quote quote : request.quotes()) {
+            quotes.add(new OisBootstrapRequest.Quote(quote.tenor(), quote.rate() + delta));
+        }
+        return new OisBootstrapRequest(
+                request.evaluationDate(),
+                request.currency(),
+                request.overnightIndex(),
+                request.interpolation(),
+                request.settlementDays(),
+                List.copyOf(quotes));
+    }
+
+    private record BumpResult(double bump, double basePv, double upPv, double downPv) {
+        double centralPvChange() {
+            return (upPv - downPv) / 2.0;
+        }
+
+        double upDelta() {
+            return upPv - basePv;
+        }
+
+        double downDelta() {
+            return downPv - basePv;
+        }
+    }
+
+    private static String formatBump(double bumpBps) {
+        if (Math.abs(bumpBps - Math.rint(bumpBps)) < 1.0e-12) {
+            return String.format(Locale.US, "%.0f", bumpBps);
+        }
+        return String.format(Locale.US, "%.2f", bumpBps);
     }
 }

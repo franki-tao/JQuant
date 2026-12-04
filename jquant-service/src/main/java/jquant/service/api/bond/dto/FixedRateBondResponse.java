@@ -26,8 +26,35 @@ public record FixedRateBondResponse(
         QuoteBumpSummary quoteBump,
         List<CashFlowRow> cashFlows,
         List<PriceYieldPoint> priceYieldCurve,
-        double elapsedMs
+        double elapsedMs,
+        @Schema(description = "Discounting mode used: FLAT or OIS_CURVE", example = "OIS_CURVE")
+        String discountMode,
+        @Schema(description = "Bootstrapped OIS curve provenance; null in FLAT mode")
+        DiscountCurveSummary discountCurve,
+        @Schema(description = "Z-spread in bp that reprices the bond at par (clean 100) on the discount curve")
+        double parZSpreadBps,
+        @Schema(description = "Observed clean price echoed back when supplied by the request")
+        Double marketCleanPrice,
+        @Schema(description = "Z-spread in bp at marketCleanPrice; null unless marketCleanPrice was supplied")
+        Double marketZSpreadBps,
+        @Schema(description = "Human-readable description of the quote-bump risk method")
+        String dv01Method
 ) {
+    @Schema(description = "Bootstrapped OIS curve provenance and cache status")
+    public record DiscountCurveSummary(
+            String currency,
+            String overnightIndex,
+            String interpolation,
+            String interpolatorTrait,
+            LocalDate evaluationDate,
+            LocalDate referenceDate,
+            LocalDate curveEnd,
+            int settlementDays,
+            String curveDayCounter,
+            boolean curveReused
+    ) {
+    }
+
     @Schema(description = "Central +1bp / -1bp quote bump-and-revalue result on settlementValue()")
     public record QuoteBumpSummary(
             double bumpBps,

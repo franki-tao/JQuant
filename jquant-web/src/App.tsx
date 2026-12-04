@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from './api/client';
-import type { HealthResponse } from './types/api';
+import type { HealthResponse, OisBootstrapRequest } from './types/api';
 import { BondWorkbench } from './components/BondWorkbench';
 import { OptionLab } from './components/OptionLab';
 import { YieldCurveWorkbench } from './components/YieldCurveWorkbench';
@@ -12,6 +12,15 @@ export const App: React.FC = () => {
   const [tab, setTab] = useState<ActiveTab>('curves');
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [offline, setOffline] = useState(false);
+  // Last curve definition that actually bootstrapped successfully in the
+  // Yield Curves tab. Only a successful POST updates this session curve;
+  // dirty, un-bootstrapped edits never replace it.
+  const [bootstrappedCurve, setBootstrappedCurve] =
+    useState<OisBootstrapRequest | null>(null);
+
+  const handleCurveBootstrapped = (request: OisBootstrapRequest) => {
+    setBootstrappedCurve(JSON.parse(JSON.stringify(request)) as OisBootstrapRequest);
+  };
 
   useEffect(() => {
     api
@@ -83,11 +92,11 @@ export const App: React.FC = () => {
 
       <main className="main-content">
         {tab === 'curves' ? (
-          <YieldCurveWorkbench />
+          <YieldCurveWorkbench onCurveBootstrapped={handleCurveBootstrapped} />
         ) : tab === 'convertibles' ? (
           <ConvertibleCallableLab />
         ) : tab === 'bonds' ? (
-          <BondWorkbench />
+          <BondWorkbench sharedCurve={bootstrappedCurve} />
         ) : (
           <OptionLab />
         )}

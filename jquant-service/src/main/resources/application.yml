@@ -19,6 +19,9 @@ springdoc:
 jquant:
   execution:
     timeout-seconds: 15
+    # Pricing worker pool size. 0 (or omitted) uses min(availableProcessors, 16);
+    # a positive value overrides it. There is no unbounded/cached pool.
+    pool-size: 0
   cors:
     allowed-origins:
       - http://localhost:5173

@@ -7,6 +7,8 @@ export interface HealthResponse {
   modules: string[];
 }
 
+export type DiscountMode = 'FLAT' | 'OIS_CURVE';
+
 export interface FixedRateBondRequest {
   evaluationDate: string;
   issueDate: string;
@@ -21,6 +23,12 @@ export interface FixedRateBondRequest {
   calendar: string;
   compounding: string;
   businessDayConvention: string;
+  /** FLAT uses discountRate; OIS_CURVE uses discountCurve. */
+  discountMode?: DiscountMode;
+  /** Last successfully bootstrapped curve from the Yield Curves tab. */
+  discountCurve?: OisBootstrapRequest;
+  /** Optional observed clean price; produces marketZSpreadBps. */
+  marketCleanPrice?: number;
 }
 
 export interface QuoteBumpSummary {
@@ -48,6 +56,19 @@ export interface PriceYieldPoint {
   dirtyPrice: number;
 }
 
+export interface DiscountCurveSummary {
+  currency: string;
+  overnightIndex: string;
+  interpolation: OisInterpolation | string;
+  interpolatorTrait: string;
+  evaluationDate: string;
+  referenceDate: string;
+  curveEnd: string;
+  settlementDays: number;
+  curveDayCounter: string;
+  curveReused: boolean;
+}
+
 export interface FixedRateBondResponse {
   evaluationDate: string;
   settlementDate: string;
@@ -69,6 +90,13 @@ export interface FixedRateBondResponse {
   cashFlows: CashFlowRow[];
   priceYieldCurve: PriceYieldPoint[];
   elapsedMs: number;
+  discountMode: DiscountMode | string;
+  /** Curve provenance in OIS_CURVE mode; null in FLAT mode. */
+  discountCurve: DiscountCurveSummary | null;
+  parZSpreadBps: number;
+  marketCleanPrice: number | null;
+  marketZSpreadBps: number | null;
+  dv01Method: string;
 }
 
 export interface VanillaOptionRequest {
