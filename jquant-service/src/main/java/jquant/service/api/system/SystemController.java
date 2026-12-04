@@ -32,6 +32,6 @@ public class SystemController {
                 "JQuanlib (Java 17 QuantLib port)",
                 System.getProperty("java.version"),
                 Instant.now(),
-                List.of("bonds", "options", "curves", "convertibles", "swaps", "swaptions"));
+                List.of("bonds", "options", "curves", "convertibles", "swaps", "swaptions", "cds"));
     }
 }

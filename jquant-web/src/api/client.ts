@@ -1,6 +1,9 @@
 import type {
   CallableAnalyzeRequest,
   CallableAnalyzeResponse,
+  CdsPreset,
+  CdsSingleNameRequest,
+  CdsSingleNameResponse,
   ConvertibleAnalyzeRequest,
   ConvertibleAnalyzeResponse,
   EuropeanSwaptionRequest,
@@ -95,6 +98,14 @@ export const api = {
 
   analyzeEuropeanSwaption: (payload: EuropeanSwaptionRequest) =>
     requestJson<EuropeanSwaptionResponse>('/api/v1/swaptions/european/analyze', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getCdsPresets: () => requestJson<CdsPreset[]>('/api/v1/cds/presets'),
+
+  analyzeSingleNameCds: (payload: CdsSingleNameRequest) =>
+    requestJson<CdsSingleNameResponse>('/api/v1/cds/single-name/analyze', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
