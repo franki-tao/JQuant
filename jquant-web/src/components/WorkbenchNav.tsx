@@ -1,89 +1,28 @@
 import React, { useEffect, useRef, useState } from 'react';
-
-export type ActiveTab =
-  | 'curves'
-  | 'convertibles'
-  | 'bonds'
-  | 'swaptions'
-  | 'cds'
-  | 'equity-trs'
-  | 'xccy'
-  | 'fx-forward'
-  | 'sofr-capfloor'
-  | 'options';
-
-interface NavItem {
-  tab: ActiveTab;
-  label: string;
-}
-
-interface NavGroup {
-  id: string;
-  label: string;
-  /** One item navigates directly; more than one opens a dropdown. */
-  items: NavItem[];
-}
+import { NavLink, useLocation } from 'react-router-dom';
+import {
+  NAV_GROUPS,
+  NAV_ITEMS_BY_PATH,
+  normalizePath,
+} from '../nav/groups';
 
 /**
- * Desk-grouped navigation. Labels and tab ids are the same as the previous
- * flat tab row; this is presentation only and never changes what a
- * workbench receives.
+ * Desk-grouped navigation for the App shell. Single-item groups are direct
+ * links; multi-item groups open a click-only dropdown whose entries are real
+ * links. On `/` no product group is current.
  */
-const GROUPS: NavGroup[] = [
-  {
-    id: 'curves',
-    label: 'Curves',
-    items: [{ tab: 'curves', label: 'Yield Curves' }],
-  },
-  {
-    id: 'rates',
-    label: 'Rates',
-    items: [
-      { tab: 'bonds', label: 'Fixed-Rate Bonds' },
-      { tab: 'swaptions', label: 'Swaptions' },
-      { tab: 'sofr-capfloor', label: 'SOFR Cap/Floor' },
-    ],
-  },
-  {
-    id: 'credit',
-    label: 'Credit',
-    items: [{ tab: 'cds', label: 'CDS' }],
-  },
-  {
-    id: 'equity',
-    label: 'Equity',
-    items: [{ tab: 'equity-trs', label: 'Equity TRS' }],
-  },
-  {
-    id: 'fx',
-    label: 'FX',
-    items: [
-      { tab: 'xccy', label: 'XCCY' },
-      { tab: 'fx-forward', label: 'FX Forward' },
-    ],
-  },
-  {
-    id: 'labs',
-    label: 'Labs',
-    items: [
-      { tab: 'convertibles', label: 'Convertibles' },
-      { tab: 'options', label: 'Option Engine Lab' },
-    ],
-  },
-];
-
-interface WorkbenchNavProps {
-  activeTab: ActiveTab;
-  onSelect: (tab: ActiveTab) => void;
-}
-
-export const WorkbenchNav: React.FC<WorkbenchNavProps> = ({
-  activeTab,
-  onSelect,
-}) => {
+export const WorkbenchNav: React.FC = () => {
+  const { pathname } = useLocation();
+  const currentPath = normalizePath(pathname);
+  const currentItem = NAV_ITEMS_BY_PATH[currentPath] ?? null;
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const navRef = useRef<HTMLElement | null>(null);
   const triggerRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  // A route change (link, back/forward) always leaves the menu closed.
+  useEffect(() => {
+    setOpenGroup(null);
+  }, [currentPath]);
 
   // Click-outside and Escape close the one open menu. The listener is
   // attached only while a menu is open, and the trigger regains focus when
@@ -111,22 +50,18 @@ export const WorkbenchNav: React.FC<WorkbenchNavProps> = ({
     };
   }, [openGroup]);
 
-  const select = (next: ActiveTab) => {
-    onSelect(next);
-    setOpenGroup(null);
-  };
-
   return (
     <nav className="workbench-nav" aria-label="Pricing modules" ref={navRef}>
-      {GROUPS.map((group) => {
+      {NAV_GROUPS.map((group) => {
         const multi = group.items.length > 1;
-        const currentItem = group.items.find((item) => item.tab === activeTab);
-        const activeGroup = currentItem != null;
+        const currentInGroup =
+          group.items.find((item) => item.path === currentPath) ?? null;
+        const activeGroup = currentInGroup != null;
         const isOpen = openGroup === group.id;
         const menuId = `workbench-menu-${group.id}`;
         const label =
-          multi && currentItem
-            ? `${group.label} · ${currentItem.label}`
+          multi && currentInGroup
+            ? `${group.label} · ${currentInGroup.label}`
             : group.label;
         const triggerClass = [
           'workbench-menu-trigger',
@@ -141,29 +76,36 @@ export const WorkbenchNav: React.FC<WorkbenchNavProps> = ({
             key={group.id}
             className={`workbench-menu ${activeGroup ? 'current' : ''}`}
           >
-            <button
-              type="button"
-              className={triggerClass}
-              aria-haspopup={multi ? 'menu' : undefined}
-              aria-expanded={multi ? isOpen : undefined}
-              aria-controls={multi ? menuId : undefined}
-              aria-current={!multi && activeGroup ? 'page' : undefined}
-              onClick={() =>
-                multi
-                  ? setOpenGroup((prev) => (prev === group.id ? null : group.id))
-                  : select(group.items[0].tab)
-              }
-              ref={(node) => {
-                triggerRefs.current[group.id] = node;
-              }}
-            >
-              <span>{label}</span>
-              {multi && (
+            {multi ? (
+              <button
+                type="button"
+                className={triggerClass}
+                aria-haspopup="menu"
+                aria-expanded={isOpen}
+                aria-controls={menuId}
+                onClick={() =>
+                  setOpenGroup((prev) => (prev === group.id ? null : group.id))
+                }
+                ref={(node) => {
+                  triggerRefs.current[group.id] = node;
+                }}
+              >
+                <span>{label}</span>
                 <span className="workbench-menu-caret" aria-hidden="true">
                   ▾
                 </span>
-              )}
-            </button>
+              </button>
+            ) : (
+              <NavLink
+                to={group.items[0].path}
+                end
+                className={({ isActive }) =>
+                  `workbench-menu-trigger${isActive ? ' active' : ''}`
+                }
+              >
+                {group.label}
+              </NavLink>
+            )}
 
             {multi && isOpen && (
               <div
@@ -173,17 +115,17 @@ export const WorkbenchNav: React.FC<WorkbenchNavProps> = ({
                 aria-label={`${group.label} workbenches`}
               >
                 {group.items.map((item) => {
-                  const current = item.tab === activeTab;
+                  const current = currentItem?.tab === item.tab;
                   return (
-                    <button
+                    <NavLink
                       key={item.tab}
-                      type="button"
+                      to={item.path}
+                      end
                       role="menuitem"
-                      className={`workbench-menu-item ${
-                        current ? 'active' : ''
-                      }`}
-                      aria-current={current ? 'page' : undefined}
-                      onClick={() => select(item.tab)}
+                      className={({ isActive }) =>
+                        `workbench-menu-item${isActive ? ' active' : ''}`
+                      }
+                      onClick={() => setOpenGroup(null)}
                     >
                       <span>{item.label}</span>
                       {current && (
@@ -194,7 +136,7 @@ export const WorkbenchNav: React.FC<WorkbenchNavProps> = ({
                           ●
                         </span>
                       )}
-                    </button>
+                    </NavLink>
                   );
                 })}
               </div>

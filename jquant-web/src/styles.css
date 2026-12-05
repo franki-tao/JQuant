@@ -1569,3 +1569,208 @@ body {
   padding: 5px 8px;
   white-space: nowrap;
 }
+
+/* ------------------------------------------------------------------ */
+/* Routed shell: brand link and link-based menu entries                 */
+/* ------------------------------------------------------------------ */
+
+.brand {
+  color: inherit;
+  text-decoration: none;
+}
+
+.workbench-menu-trigger,
+.workbench-menu-item {
+  text-decoration: none;
+}
+
+.brand:focus-visible,
+.workbench-menu-trigger:focus-visible,
+.workbench-menu-item:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Menu home at `/`: six desk panels, 3 x 2 at 1280                     */
+/* ------------------------------------------------------------------ */
+
+.workbench-home {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.home-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.home-title {
+  margin: 3px 0 4px;
+  font-size: 24px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
+}
+
+.home-sub {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.home-session-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  background: rgba(52, 211, 153, 0.08);
+  color: var(--text);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.home-session-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--emerald);
+  box-shadow: 0 0 8px var(--emerald);
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 1024px) {
+  .home-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .home-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.home-desk {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: linear-gradient(180deg, rgba(19, 30, 51, 0.9), rgba(14, 22, 39, 0.95));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.home-desk-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.home-desk-head h2 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+
+.home-desk-count {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.home-product-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.home-product {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 11px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: rgba(9, 16, 29, 0.55);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.home-product:hover {
+  border-color: rgba(56, 189, 248, 0.4);
+  background: rgba(56, 189, 248, 0.08);
+}
+
+.home-product:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.home-product-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home-product-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.home-product-desc {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.home-product-arrow {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--cyan);
+  opacity: 0.7;
+}
+
+.home-product:hover .home-product-arrow {
+  opacity: 1;
+}
+
+.home-back-link {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 8px 12px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.1);
+  color: var(--cyan);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.home-back-link:hover {
+  background: rgba(56, 189, 248, 0.18);
+}
+
+.home-not-found {
+  max-width: 520px;
+}
