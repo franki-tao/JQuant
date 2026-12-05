@@ -16,8 +16,8 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/xccy")
-@Tag(name = "Cross-Currency Basis", description = "Constant-notional USD SOFR / EUR ESTR overnight "
-        + "basis swap on a session USD SOFR curve and an EUR ESTR demo curve")
+@Tag(name = "Cross-Currency Basis", description = "USD SOFR / EUR ESTR overnight basis swap, "
+        + "constant-notional or mark-to-market, on a session USD SOFR curve and an EUR ESTR demo curve")
 public class XccyController {
 
     private final XccyPricingService xccyPricingService;
@@ -35,9 +35,11 @@ public class XccyController {
     }
 
     @PostMapping("/analyze")
-    @Operation(summary = "Price a constant-notional USD/EUR overnight basis swap",
+    @Operation(summary = "Price a constant-notional or mark-to-market USD/EUR overnight basis swap",
             description = "Prices on a USD SOFR domestic curve and an EUR ESTR foreign curve, both "
-                    + "supplied in the request. FX spot is request-local; fair foreign and domestic "
+                    + "supplied in the request. mode=CONSTANT_NOTIONAL is the default; "
+                    + "mode=MARK_TO_MARKET resets the USD (domestic) leg each period and returns "
+                    + "projected FX resets. FX spot is request-local; fair foreign and domestic "
                     + "spreads are returned in decimal rate units.")
     public XccyResponse analyze(@Valid @RequestBody XccyRequest request) {
         return xccyPricingService.analyze(request);

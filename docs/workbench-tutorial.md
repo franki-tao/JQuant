@@ -1,6 +1,6 @@
 # JQuant Workbench Tutorial
 
-This is a short operation guide for the four workbench tabs. The cases use the bundled official or demo presets. Quotes are realistic demo levels, not live market data. Wall-clock times vary by run; figures below are taken from the screenshot they accompany.
+This is a short operation guide for the workbench. The landing page at `/` is a menu home; each product lives on a grouped route such as `/fx/xccy` or `/rates/sofr-capfloor`. The cases use the bundled official or demo presets. Quotes are realistic demo levels, not live market data. Wall-clock times vary by run; figures below are taken from the screenshot they accompany.
 
 ## Launch the workbench
 
@@ -8,11 +8,23 @@ You need **JDK 17**, **Maven**, and **Node.js**.
 
 From the repository root on Windows, run `start-jquant.bat`. It installs JQuanlib into the local Maven repository if needed, starts the Spring Boot backend on port 8080 and the Vite UI on port 5173, then opens [http://localhost:5173](http://localhost:5173). Swagger / OpenAPI is at [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html).
 
-The top bar has four tabs: **Yield Curves**, **Convertibles**, **Fixed-Rate Bonds**, and **Option Engine Lab**.
+The browser opens at the menu home (`/`). From there, or from the grouped header (Curves, Rates, Credit, Equity, FX, Labs), you can open a product. The overview below is the **Yield Curves** ticket after a USD SOFR OIS bootstrap; the current header and menu home are shown in the next section.
 
 ![JQuant Workbench on the Yield Curves tab, with the USD SOFR OIS curve already bootstrapped](assets/workbench-tutorial/00-tabs-overview.png)
 
 *Overview after a USD SOFR OIS bootstrap (evaluation date 2026-12-01). In this shot the reprice time is 41 ms · SOFR; the KPIs otherwise match the detailed results below.*
+
+## Menu home & navigation
+
+The menu home at `/` is a pricing-studio directory, not another tab row. Eleven workbenches are grouped by desk: **Curves** (Yield Curves); **Rates** (Fixed-Rate Bonds, Swaptions, SOFR Cap/Floor); **Credit** (CDS); **Equity** (Equity TRS); **FX** (XCCY, FX Forward, FX Swap); and **Labs** (Convertibles, Option Engine Lab). A click opens that product's route — for example `/fx/xccy` or `/fx/fx-swap`. The JQ brand in the header returns home. The grouped header nav switches pages without dropping the session USD SOFR curve, so a curve bootstrapped on Yield Curves stays attached when you move to the FX desk.
+
+![Menu home at /, with the six desks and the FX panel showing XCCY, FX Forward, and FX Swap](assets/workbench-tutorial/07-home-fx-desk-panel.png)
+
+*Menu home (`/`). The FX desk lists constant-notional or mark-to-market USD/EUR overnight basis (XCCY), the spot-starting FX Forward, and the near+far FX Swap.*
+
+![FX header dropdown on the FX Swap ticket, listing XCCY, FX Forward, and FX Swap](assets/workbench-tutorial/07b-fx-header-dropdown.png)
+
+*The FX header menu on `/fx/fx-swap`. The active label reads FX · FX Swap; the same group also reaches `/fx/xccy` and `/fx/fx-forward`.*
 
 ## 1. Yield Curves
 
@@ -195,3 +207,87 @@ Multi-engine comparison (as shown):
 The lower charts show option value versus intrinsic payoff and the delta profile across the underlying range (spot / strike marked at 100):
 
 ![Option value versus intrinsic payoff, and delta profile](assets/workbench-tutorial/06b-option-profile.png)
+
+## 6. XCCY basis (constant + MtM)
+
+Open **FX · XCCY** (`/fx/xccy`) after the session USD SOFR curve has been bootstrapped on Yield Curves (evaluation date 2026-12-01 in these shots). The ticket is a USD/EUR overnight basis swap. The EUR curve is a standalone ESTR OIS demo, not a cross-currency implied discount. FX spot and basis are illustrative demo levels, not a live feed. Attach a USD SOFR session curve before analyzing; there is no silent flat-discount or FX = 1 fallback.
+
+The mode control at the top of the ticket is **Constant notional** (the default) or **Mark-to-market**. Switching mode clears the previous result and does not auto-fire. The demo preset leaves the ticket in constant-notional mode and does not auto-fire. There is no control for which leg resets.
+
+### Constant notional
+
+1. Leave **Mode** on **Constant notional**.
+2. Load the USD/EUR overnight basis demo if you need the default ticket (10,000,000 USD, EUR derived from the 1.10 USD per EUR spot, −25 bp EUR basis, 5Y, Pay EUR / receive USD).
+3. Click **Price & Analyze XCCY**.
+
+![USD/EUR constant-notional XCCY results: NPV, fair EUR basis, fair USD spread, and engine Discounting](assets/workbench-tutorial/10-xccy-constant-notional.png)
+
+*Constant-notional USD/EUR overnight basis, session as-of 2026-12-01. Engine / time in this shot: Discounting, 13.6 ms. Notionals USD 10,000,000 / EUR 9,090,909.09.*
+
+Key results (from the shot above):
+
+| Metric | Value |
+| --- | --- |
+| NPV (USD) | 119,968.13 |
+| Fair EUR basis | -0.00 bp |
+| Fair USD spread | -25.93 bp |
+| Engine | Discounting |
+| Notionals | USD 10,000,000 / EUR 9,090,909.09 |
+
+### Mark-to-market
+
+On the same ticket, switch **Mode** to **Mark-to-market**. That clears the previous result. The USD notional resets each period; the EUR notional stays constant and remains the basis (quoted-spread) leg. Click **Price & Analyze XCCY** once (first click on the default 10mm ticket).
+
+![USD/EUR mark-to-market XCCY results on the default ticket: NPV, fair spreads, engine Discounting MtM, and notionals](assets/workbench-tutorial/11-xccy-mtm-default-notionals.png)
+
+*Default mark-to-market ticket, first-click Price, session as-of 2026-12-01. Engine / time in this shot: Discounting MtM, 3.8 ms. Notionals USD 10,000,000.00 / EUR 9,090,909.09.*
+
+Key results (from the shot above):
+
+| Metric | Value |
+| --- | --- |
+| NPV (USD) | 119,968.13 |
+| Fair EUR basis | 0.00 bp |
+| Fair USD spread | -25.08 bp |
+| Engine | Discounting MtM |
+| Notionals | USD 10,000,000.00 / EUR 9,090,909.09 |
+
+The **FX Resets** panel lists 20 projected resets on the USD domestic leg (FX in USD per EUR, period reset notionals in USD):
+
+![FX Resets panel on the default mark-to-market XCCY ticket, 20 rows](assets/workbench-tutorial/12-xccy-mtm-default-fx-resets.png)
+
+*FX Resets (20) on the default MtM ticket. First row: reset 2026-12-03, FX 1.1001, USD notional 10,001,263.16.*
+
+## 7. FX Forward
+
+**FX · FX Forward** (`/fx/fx-forward`) is the spot-starting USD/EUR outright forward on the same FX desk. It uses the session USD SOFR curve and a standalone EUR ESTR demo, with a demo spot of 1.10 USD per EUR (not live). Price & Analyze is disabled until a USD SOFR session curve is attached; a blocked Price button is a muted slate control, not a live teal CTA. For a near+far package of two official forwards, use the FX Swap ticket in the next section.
+
+## 8. FX Swap
+
+Open **FX · FX Swap** (`/fx/fx-swap`). The ticket is a spot-starting USD/EUR FX swap: a near official `FxForward` plus a far official `FxForward` (opposite sides, typically the same EUR source notional). The near date is the rolled T+2 spot date; the far date is spot + tenor. Quotes are demo levels, not live FX. The EUR curve is a standalone ESTR OIS demo.
+
+A session USD SOFR curve is required. Until one is bootstrapped on Yield Curves, Price & Analyze stays disabled and is visually a muted slate button (not a faded teal CTA):
+
+![FX Swap ticket with no session curve: session-required banner and muted Price & Analyze button](assets/workbench-tutorial/08-fx-swap-no-session-curve.png)
+
+*FX Swap at `/fx/fx-swap` with no bootstrapped session curve. Pricing is disabled; there is no silent flat-discount or FX = 1 fallback.*
+
+![Close-up of the muted slate Price & Analyze FX Swap button when no session curve is attached](assets/workbench-tutorial/08b-fx-swap-muted-price.png)
+
+*The disabled Price & Analyze control is a muted slate fill, so it is visually distinct from the live cyan/emerald CTA.*
+
+After bootstrapping the USD SOFR session curve (as-of 2026-12-01) and clicking **Price & Analyze FX Swap** on the demo ticket (10,000,000 EUR, near outright 1.10, far points 0, 3M, Buy EUR near / Sell EUR far):
+
+![FX Swap results after the session curve is attached: NPV, fair swap points, contracted points, and fair near/far](assets/workbench-tutorial/09-fx-swap-results-heroes.png)
+
+*Spot-starting USD/EUR 3M FX swap, session as-of 2026-12-01. Engine: Discounting × 2. Fair near/far 1.1000 / 1.1061.*
+
+Key results (from the shot above):
+
+| Metric | Value |
+| --- | --- |
+| NPV (USD) | -60,360.88 |
+| Fair swap points | +61.0 |
+| Contracted swap points | +0.0 |
+| Fair near/far | 1.1000 / 1.1061 |
+| Engine | Discounting × 2 |

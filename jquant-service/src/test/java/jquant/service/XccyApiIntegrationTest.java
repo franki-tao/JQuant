@@ -82,6 +82,7 @@ class XccyApiIntegrationTest {
                 .andExpect(jsonPath("$[0].request.foreignSpread").value(DEMO_FOREIGN_SPREAD))
                 .andExpect(jsonPath("$[0].request.domesticSpread").value(0.0))
                 .andExpect(jsonPath("$[0].request.gearing").value(1.0))
+                .andExpect(jsonPath("$[0].request.mode").value("CONSTANT_NOTIONAL"))
                 .andExpect(jsonPath("$[0].request.startDate").doesNotExist())
                 .andExpect(jsonPath("$[0].request.endDate").doesNotExist())
                 .andExpect(jsonPath("$[0].request.domesticCurve").doesNotExist())
@@ -114,6 +115,10 @@ class XccyApiIntegrationTest {
         assertThat(response.path("domesticSpread").asDouble()).isZero();
         assertThat(response.path("gearing").asDouble()).isEqualTo(1.0);
         assertThat(response.path("engine").asText()).isEqualTo("Discounting");
+        assertThat(response.path("mode").asText()).isEqualTo("CONSTANT_NOTIONAL");
+        assertThat(response.path("resettableLeg").isNull()).isTrue();
+        assertThat(response.path("fxResetFixingDays").isNull()).isTrue();
+        assertThat(response.path("fxResets").size()).isZero();
 
         double npv = response.path("npv").asDouble();
         double payLegNpvUsd = response.path("payLegNpvUsd").asDouble();
@@ -299,6 +304,113 @@ class XccyApiIntegrationTest {
     }
 
     // ------------------------------------------------------------------
+    // Mark-to-market mode (USD-resetting leg)
+    // ------------------------------------------------------------------
+
+    @Test
+    void markToMarketDemoPricesWithUsdResetLeg() throws Exception {
+        JsonNode response = analyze(mtmRequest());
+
+        assertThat(response.path("mode").asText()).isEqualTo("MARK_TO_MARKET");
+        assertThat(response.path("engine").asText()).isEqualTo("Discounting MtM");
+        assertThat(response.path("resettableLeg").asText()).isEqualTo("DOMESTIC");
+        assertThat(response.path("fxResetFixingDays").asInt()).isZero();
+        assertThat(response.path("side").asText()).isEqualTo("PAY_FOREIGN");
+        assertThat(response.path("npv").asDouble()).isFinite();
+        assertThat(response.path("fairForeignSpread").asDouble()).isFinite();
+        assertThat(response.path("fairDomesticSpread").asDouble()).isFinite();
+
+        JsonNode resets = response.path("fxResets");
+        assertThat(resets.size()).isEqualTo(20);
+        for (JsonNode row : resets) {
+            assertThat(row.path("resetDate").asText()).isNotBlank();
+            assertThat(row.path("valueDate").asText()).isNotBlank();
+            assertThat(row.path("fxRate").asDouble()).isFinite()
+                    .isGreaterThan(0.0);
+            assertThat(row.path("notionalUsd").asDouble()).isFinite()
+                    .isGreaterThan(0.0);
+        }
+
+        JsonNode payCashFlows = response.path("payLegCashFlows");
+        JsonNode receiveCashFlows = response.path("receiveLegCashFlows");
+        assertThat(payCashFlows.size()).isEqualTo(22);
+        assertThat(receiveCashFlows.size()).isEqualTo(41);
+        assertLegCashFlows(payCashFlows, "EUR", DEMO_FX_SPOT);
+        assertLegCashFlows(receiveCashFlows, "USD", 1.0);
+        assertThat(payCashFlows.get(0).path("type").asText())
+                .isEqualTo("NOTIONAL_EXCHANGE");
+        assertThat(receiveCashFlows.get(0).path("type").asText())
+                .isEqualTo("NOTIONAL_EXCHANGE");
+        assertThat(receiveCashFlows.get(receiveCashFlows.size() - 1)
+                .path("type").asText()).isEqualTo("NOTIONAL_EXCHANGE");
+    }
+
+    @Test
+    void markToMarketFlippingSideNegatesNpv() throws Exception {
+        JsonNode payForeign = analyze(mtmRequest());
+
+        ObjectNode payDomesticRequest = mtmRequest();
+        payDomesticRequest.put("side", "PAY_DOMESTIC");
+        JsonNode payDomestic = analyze(payDomesticRequest);
+
+        assertThat(payDomestic.path("mode").asText()).isEqualTo("MARK_TO_MARKET");
+        assertThat(payDomestic.path("npv").asDouble())
+                .isCloseTo(-payForeign.path("npv").asDouble(), within(1.0e-6));
+        assertThat(payDomestic.path("fairForeignSpread").asDouble())
+                .isCloseTo(payForeign.path("fairForeignSpread").asDouble(), within(1.0e-12));
+        assertThat(payDomestic.path("fairDomesticSpread").asDouble())
+                .isCloseTo(payForeign.path("fairDomesticSpread").asDouble(), within(1.0e-12));
+        assertThat(payDomestic.path("resettableLeg").asText()).isEqualTo("DOMESTIC");
+        assertThat(payDomestic.path("fxResets").size()).isEqualTo(20);
+        assertThat(payDomestic.path("payLegCashFlows").get(0).path("currency").asText())
+                .isEqualTo("USD");
+        assertThat(payDomestic.path("receiveLegCashFlows").get(0).path("currency").asText())
+                .isEqualTo("EUR");
+    }
+
+    @Test
+    void markToMarketRepricingAtFairEurSpreadZeroesNpv() throws Exception {
+        JsonNode first = analyze(mtmRequest());
+        double fairEurSpread = first.path("fairForeignSpread").asDouble();
+        assertThat(fairEurSpread).isFinite();
+
+        ObjectNode reprice = mtmRequest();
+        reprice.put("foreignSpread", fairEurSpread);
+        JsonNode second = analyze(reprice);
+
+        assertThat(second.path("mode").asText()).isEqualTo("MARK_TO_MARKET");
+        assertThat(second.path("npv").asDouble()).isCloseTo(0.0, within(1.0));
+        assertThat(second.path("fairForeignSpread").asDouble())
+                .isCloseTo(fairEurSpread, within(1.0e-12));
+    }
+
+    @Test
+    void markToMarketStillRequiresCurvesAndSpot() throws Exception {
+        ObjectNode missingDomestic = mtmRequest();
+        missingDomestic.remove("domesticCurve");
+        expectBadRequest(missingDomestic, "domesticCurve is required");
+
+        ObjectNode missingForeign = mtmRequest();
+        missingForeign.remove("foreignCurve");
+        expectBadRequest(missingForeign, "foreignCurve is required");
+
+        ObjectNode missingSpot = mtmRequest();
+        missingSpot.remove("fxSpot");
+        expectBadRequest(missingSpot, "fxSpot is required");
+
+        ObjectNode wrongDomestic = mtmRequest();
+        ((ObjectNode) wrongDomestic.path("domesticCurve")).put("currency", "EUR");
+        expectBadRequest(wrongDomestic, "domesticCurve must be USD + SOFR");
+    }
+
+    @Test
+    void unknownModeIsRejected() throws Exception {
+        ObjectNode unknown = demoRequest();
+        unknown.put("mode", "SEMI_ANNUAL");
+        expectBadRequest(unknown, "Unsupported mode: SEMI_ANNUAL");
+    }
+
+    // ------------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------------
 
@@ -306,6 +418,12 @@ class XccyApiIntegrationTest {
         JsonNode preset = xccyPreset();
         ObjectNode request = (ObjectNode) preset.path("request").deepCopy();
         request.set("domesticCurve", usdSofrCurveRequest());
+        return request;
+    }
+
+    private ObjectNode mtmRequest() throws Exception {
+        ObjectNode request = demoRequest();
+        request.put("mode", "MARK_TO_MARKET");
         return request;
     }
 

@@ -7,6 +7,11 @@ import jquant.Settings;
 import jquant.cashflows.SimpleCashFlow;
 import jquant.indexes.Currencies;
 import jquant.indexes.OvernightIndex;
+import jquant.experimental.fx.DiscountingMtMCrossCurrencyBasisSwapEngine;
+import jquant.experimental.fx.FxReset;
+import jquant.experimental.fx.FxResetCoupon;
+import jquant.experimental.fx.FxResetNotionalExchange;
+import jquant.experimental.fx.MtMCrossCurrencyBasisSwap;
 import jquant.instruments.ConstNotionalCrossCurrencyBasisSwap;
 import jquant.pricingengines.swap.DiscountingConstNotionalCrossCurrencySwapEngine;
 import jquant.quotes.SimpleQuote;
@@ -33,11 +38,20 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
- * Constant-notional USD/EUR overnight basis swap pricing.
+ * USD/EUR overnight basis swap pricing, constant-notional or mark-to-market.
+ *
+ * <p>The default constant-notional path uses
+ * {@link ConstNotionalCrossCurrencyBasisSwap}. The mark-to-market path uses
+ * {@link MtMCrossCurrencyBasisSwap} with FX base USD and quote EUR, so the USD
+ * (domestic) leg resets each period while the EUR notional stays constant. EUR
+ * remains the basis leg: the primary fair figure is the fair EUR (quote)
+ * spread. Both modes are priced on the same curves and spot.
  *
  * <p>The domestic curve is locked to USD + SOFR and the foreign curve to EUR +
  * ESTR. The EUR curve is a standalone ESTR OIS demo curve, not a
@@ -77,6 +91,11 @@ public class XccyPricingService {
     private static final double MAX_SPREAD = 0.25;
     private static final double MAX_GEARING = 10.0;
     private static final String FX_QUOTE_CONVENTION = "DOMESTIC_PER_FOREIGN";
+    private static final String MODE_CONSTANT_NOTIONAL = "CONSTANT_NOTIONAL";
+    private static final String MODE_MARK_TO_MARKET = "MARK_TO_MARKET";
+    private static final String RESETTABLE_LEG_DOMESTIC = "DOMESTIC";
+    private static final String ENGINE_CONSTANT = "Discounting";
+    private static final String ENGINE_MTM = "Discounting MtM";
     private static final String DEMO_DISCLAIMER =
             "FX spot and fair basis are illustrative and not live market data.";
 
@@ -134,6 +153,7 @@ public class XccyPricingService {
         }
         String fxQuoteConvention = normalizeFxQuoteConvention(request.fxQuoteConvention());
         String side = normalizeSide(request.side());
+        String mode = normalizeMode(request.mode());
 
         double domesticNotional = request.domesticNotional() == null
                 ? DEFAULT_DOMESTIC_NOTIONAL : request.domesticNotional();
@@ -230,7 +250,8 @@ public class XccyPricingService {
                 tenorLabel,
                 foreignSpread,
                 domesticSpread,
-                gearing);
+                gearing,
+                mode);
     }
 
     private static OisBootstrapRequest normalizeCurveRequest(
@@ -299,6 +320,19 @@ public class XccyPricingService {
                     "Unsupported side: " + raw
                             + " (expected PAY_FOREIGN or PAY_DOMESTIC; PAYER and RECEIVER "
                             + "aliases are not accepted)");
+        };
+    }
+
+    private static String normalizeMode(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return MODE_CONSTANT_NOTIONAL;
+        }
+        return switch (raw.trim().toUpperCase().replace('-', '_')) {
+            case MODE_CONSTANT_NOTIONAL -> MODE_CONSTANT_NOTIONAL;
+            case MODE_MARK_TO_MARKET -> MODE_MARK_TO_MARKET;
+            default -> throw new IllegalArgumentException(
+                    "Unsupported mode: " + raw
+                            + " (expected CONSTANT_NOTIONAL or MARK_TO_MARKET)");
         };
     }
 
@@ -388,39 +422,6 @@ public class XccyPricingService {
             boolean payForeign = "PAY_FOREIGN".equals(normalized.side());
             Currency payCurrency = payForeign ? Currencies.eur() : Currencies.usd();
             Currency receiveCurrency = payForeign ? Currencies.usd() : Currencies.eur();
-            OvernightIndex payIndex = payForeign ? foreignIndex : domesticIndex;
-            OvernightIndex receiveIndex = payForeign ? domesticIndex : foreignIndex;
-            double payNotional = payForeign
-                    ? normalized.foreignNotional() : normalized.domesticNotional();
-            double receiveNotional = payForeign
-                    ? normalized.domesticNotional() : normalized.foreignNotional();
-            double paySpread = payForeign
-                    ? normalized.foreignSpread() : normalized.domesticSpread();
-            double receiveSpread = payForeign
-                    ? normalized.domesticSpread() : normalized.foreignSpread();
-
-            ConstNotionalCrossCurrencyBasisSwap xccy =
-                    new ConstNotionalCrossCurrencyBasisSwap(
-                            payNotional, payCurrency, schedule, payIndex,
-                            paySpread, normalized.gearing(),
-                            receiveNotional, receiveCurrency, schedule, receiveIndex,
-                            receiveSpread, normalized.gearing());
-            xccy.setPricingEngine(
-                    new DiscountingConstNotionalCrossCurrencySwapEngine(
-                            Currencies.usd(), domesticHandle,
-                            Currencies.eur(), foreignHandle, fxSpotHandle));
-
-            double npv = finite(xccy.NPV(), "XCCY NPV");
-            double payLegNpvUsd = finite(xccy.legNPV(0), "pay-leg NPV in USD");
-            double receiveLegNpvUsd = finite(xccy.legNPV(1), "receive-leg NPV in USD");
-            double payLegNpvInCcy = finite(xccy.inCcyLegNPV(0), "pay-leg NPV in currency");
-            double receiveLegNpvInCcy =
-                    finite(xccy.inCcyLegNPV(1), "receive-leg NPV in currency");
-            double fairPaySpread = finite(xccy.fairPaySpread(), "fair pay spread");
-            double fairRecSpread = finite(xccy.fairRecSpread(), "fair receive spread");
-            double fairForeignSpread = payForeign ? fairPaySpread : fairRecSpread;
-            double fairDomesticSpread = payForeign ? fairRecSpread : fairPaySpread;
-
             YieldTermStructure payCurve = payForeign
                     ? foreign.curve() : domestic.curve();
             YieldTermStructure receiveCurve = payForeign
@@ -428,10 +429,107 @@ public class XccyPricingService {
             double payToUsd = payForeign ? normalized.fxSpot() : 1.0;
             double receiveToUsd = payForeign ? 1.0 : normalized.fxSpot();
 
-            List<XccyResponse.CashFlowRow> payCashFlows = cashFlows(
-                    xccy.leg(0), payCurve, payCurrency, payToUsd, evaluationDate);
-            List<XccyResponse.CashFlowRow> receiveCashFlows = cashFlows(
-                    xccy.leg(1), receiveCurve, receiveCurrency, receiveToUsd, evaluationDate);
+            double npv;
+            double payLegNpvUsd;
+            double receiveLegNpvUsd;
+            double payLegNpvInCcy;
+            double receiveLegNpvInCcy;
+            double fairForeignSpread;
+            double fairDomesticSpread;
+            List<XccyResponse.CashFlowRow> payCashFlows;
+            List<XccyResponse.CashFlowRow> receiveCashFlows;
+            String engine;
+            String resettableLeg = null;
+            Integer fxResetFixingDays = null;
+            List<XccyResponse.FxResetRow> fxResets = List.of();
+
+            if (MODE_MARK_TO_MARKET.equals(normalized.mode())) {
+                MtMCrossCurrencyBasisSwap.Type type = payForeign
+                        ? MtMCrossCurrencyBasisSwap.Type.ReceiveFxBaseCurrency
+                        : MtMCrossCurrencyBasisSwap.Type.PayFxBaseCurrency;
+                MtMCrossCurrencyBasisSwap mtm =
+                        new MtMCrossCurrencyBasisSwap(
+                                type,
+                                normalized.domesticNotional(), Currencies.usd(),
+                                schedule, domesticIndex,
+                                normalized.domesticSpread(), normalized.gearing(),
+                                normalized.foreignNotional(), Currencies.eur(),
+                                schedule, foreignIndex,
+                                normalized.foreignSpread(), normalized.gearing(),
+                                /*isFxBaseCurrencyLegResettable=*/ true);
+                mtm.setPricingEngine(
+                        new DiscountingMtMCrossCurrencyBasisSwapEngine(
+                                Currencies.usd(), domesticHandle,
+                                Currencies.eur(), foreignHandle, fxSpotHandle));
+
+                npv = finite(mtm.NPV(), "XCCY MtM NPV");
+                int payLegIndex = payForeign ? 1 : 0;
+                int receiveLegIndex = 1 - payLegIndex;
+                payLegNpvUsd = finite(
+                        mtm.legNPV(payLegIndex), "pay-leg NPV in USD");
+                receiveLegNpvUsd = finite(
+                        mtm.legNPV(receiveLegIndex), "receive-leg NPV in USD");
+                payLegNpvInCcy = finite(
+                        mtm.inCcyLegNPV(payLegIndex), "pay-leg NPV in currency");
+                receiveLegNpvInCcy = finite(
+                        mtm.inCcyLegNPV(receiveLegIndex), "receive-leg NPV in currency");
+                fairForeignSpread =
+                        finite(mtm.fairFxQuoteSpread(), "fair foreign (EUR) spread");
+                fairDomesticSpread =
+                        finite(mtm.fairFxBaseSpread(), "fair domestic (USD) spread");
+
+                resettableLeg = RESETTABLE_LEG_DOMESTIC;
+                fxResetFixingDays = mtm.fxResetFixingDays();
+                fxResets = fxResetRows(mtm, evaluationDate);
+                Map<FxReset, Double> resetNotionals =
+                        resetNotionalByReset(mtm, evaluationDate);
+                payCashFlows = mtmCashFlows(
+                        mtm.leg(payLegIndex), payCurve, payCurrency,
+                        payToUsd, evaluationDate, resetNotionals);
+                receiveCashFlows = mtmCashFlows(
+                        mtm.leg(receiveLegIndex), receiveCurve, receiveCurrency,
+                        receiveToUsd, evaluationDate, resetNotionals);
+                engine = ENGINE_MTM;
+            } else {
+                OvernightIndex payIndex = payForeign ? foreignIndex : domesticIndex;
+                OvernightIndex receiveIndex = payForeign ? domesticIndex : foreignIndex;
+                double payNotional = payForeign
+                        ? normalized.foreignNotional() : normalized.domesticNotional();
+                double receiveNotional = payForeign
+                        ? normalized.domesticNotional() : normalized.foreignNotional();
+                double paySpread = payForeign
+                        ? normalized.foreignSpread() : normalized.domesticSpread();
+                double receiveSpread = payForeign
+                        ? normalized.domesticSpread() : normalized.foreignSpread();
+
+                ConstNotionalCrossCurrencyBasisSwap xccy =
+                        new ConstNotionalCrossCurrencyBasisSwap(
+                                payNotional, payCurrency, schedule, payIndex,
+                                paySpread, normalized.gearing(),
+                                receiveNotional, receiveCurrency, schedule, receiveIndex,
+                                receiveSpread, normalized.gearing());
+                xccy.setPricingEngine(
+                        new DiscountingConstNotionalCrossCurrencySwapEngine(
+                                Currencies.usd(), domesticHandle,
+                                Currencies.eur(), foreignHandle, fxSpotHandle));
+
+                npv = finite(xccy.NPV(), "XCCY NPV");
+                payLegNpvUsd = finite(xccy.legNPV(0), "pay-leg NPV in USD");
+                receiveLegNpvUsd = finite(xccy.legNPV(1), "receive-leg NPV in USD");
+                payLegNpvInCcy = finite(xccy.inCcyLegNPV(0), "pay-leg NPV in currency");
+                receiveLegNpvInCcy =
+                        finite(xccy.inCcyLegNPV(1), "receive-leg NPV in currency");
+                double fairPaySpread = finite(xccy.fairPaySpread(), "fair pay spread");
+                double fairRecSpread = finite(xccy.fairRecSpread(), "fair receive spread");
+                fairForeignSpread = payForeign ? fairPaySpread : fairRecSpread;
+                fairDomesticSpread = payForeign ? fairRecSpread : fairPaySpread;
+
+                payCashFlows = cashFlows(
+                        xccy.leg(0), payCurve, payCurrency, payToUsd, evaluationDate);
+                receiveCashFlows = cashFlows(
+                        xccy.leg(1), receiveCurve, receiveCurrency, receiveToUsd, evaluationDate);
+                engine = ENGINE_CONSTANT;
+            }
 
             XccyResponse.CurveProvenance domesticProvenance =
                     provenance(domestic, normalized);
@@ -462,7 +560,11 @@ public class XccyPricingService {
                     receiveLegNpvInCcy,
                     fairForeignSpread,
                     fairDomesticSpread,
-                    "Discounting",
+                    engine,
+                    normalized.mode(),
+                    resettableLeg,
+                    fxResetFixingDays,
+                    fxResets,
                     domesticProvenance,
                     foreignProvenance,
                     payCashFlows,
@@ -519,6 +621,116 @@ public class XccyPricingService {
         return rows;
     }
 
+    /**
+     * Projected FX resets on the resettable leg, aligned with the engine's
+     * {@code fxResetRates()} / {@code fxResetNotionals()} lists.
+     */
+    private static List<XccyResponse.FxResetRow> fxResetRows(
+            MtMCrossCurrencyBasisSwap mtm, Date evaluationDate) {
+        List<Double> rates = mtm.fxResetRates();
+        List<Double> notionals = mtm.fxResetNotionals();
+        List<XccyResponse.FxResetRow> rows = new ArrayList<>(rates.size());
+        int i = 0;
+        for (CashFlow flow : mtm.resettingLeg()) {
+            if (flow instanceof FxResetCoupon coupon
+                    && !coupon.hasOccurred(evaluationDate, Optional.empty())
+                    && i < rates.size() && i < notionals.size()) {
+                rows.add(new XccyResponse.FxResetRow(
+                        i + 1,
+                        QuantTypeMapper.toLocalDate(coupon.fxResetDate()),
+                        QuantTypeMapper.toLocalDate(coupon.fxResetValueDate()),
+                        finite(rates.get(i), "FX reset rate"),
+                        finite(notionals.get(i), "FX reset notional")));
+                i++;
+            }
+        }
+        return rows;
+    }
+
+    /** Reset notionals keyed by the reset object, for rebuilding resetting-leg cash flows. */
+    private static Map<FxReset, Double> resetNotionalByReset(
+            MtMCrossCurrencyBasisSwap mtm, Date evaluationDate) {
+        List<Double> notionals = mtm.fxResetNotionals();
+        Map<FxReset, Double> byReset = new IdentityHashMap<>();
+        int i = 0;
+        for (CashFlow flow : mtm.resettingLeg()) {
+            if (flow instanceof FxResetCoupon coupon
+                    && !coupon.hasOccurred(evaluationDate, Optional.empty())
+                    && i < notionals.size()) {
+                byReset.put(coupon.fxReset(), notionals.get(i++));
+            }
+        }
+        return byReset;
+    }
+
+    /**
+     * Cash-flow rows for a mark-to-market leg. The instrument's original
+     * FX-linked flows cannot be priced directly: the engine prices local copies
+     * carrying an FX-reset pricer and leaves the instrument untouched. The
+     * resetting-leg amounts are rebuilt from the engine's projected reset
+     * notionals, so the table matches the engine reset schedule without
+     * mutating the instrument or any process-wide FX state.
+     */
+    private static List<XccyResponse.CashFlowRow> mtmCashFlows(
+            List<CashFlow> leg, YieldTermStructure curve, Currency currency,
+            double toUsd, Date evaluationDate, Map<FxReset, Double> resetNotionals) {
+        List<XccyResponse.CashFlowRow> rows = new ArrayList<>(leg.size());
+        int index = 1;
+        for (CashFlow flow : leg) {
+            if (flow.hasOccurred(evaluationDate, Optional.empty())) {
+                continue;
+            }
+            double amount;
+            String type;
+            if (flow instanceof FxResetCoupon coupon) {
+                Double resetNotional = resetNotionals.get(coupon.fxReset());
+                if (resetNotional == null) {
+                    continue;
+                }
+                amount = coupon.underlying().amount()
+                        * resetNotional / coupon.constantLegNotional();
+                type = "INTEREST";
+            } else if (flow instanceof FxResetNotionalExchange exchange) {
+                double previous = 0.0;
+                if (exchange.previousReset().isPresent()) {
+                    Double resetNotional = resetNotionals.get(
+                            exchange.previousReset().get());
+                    if (resetNotional == null) {
+                        continue;
+                    }
+                    previous = resetNotional;
+                }
+                double current = 0.0;
+                if (exchange.currentReset().isPresent()) {
+                    Double resetNotional = resetNotionals.get(
+                            exchange.currentReset().get());
+                    if (resetNotional == null) {
+                        continue;
+                    }
+                    current = resetNotional;
+                }
+                amount = previous - current;
+                type = "NOTIONAL_EXCHANGE";
+            } else {
+                amount = finite(flow.amount(), "XCCY cash-flow amount");
+                type = flow instanceof SimpleCashFlow ? "NOTIONAL_EXCHANGE" : "INTEREST";
+            }
+            amount = finite(amount, "XCCY cash-flow amount");
+            double discountFactor = curve.discount(flow.date());
+            double presentValue = amount * discountFactor;
+            rows.add(new XccyResponse.CashFlowRow(
+                    index++,
+                    QuantTypeMapper.toLocalDate(flow.date()),
+                    type,
+                    currency.code(),
+                    amount,
+                    discountFactor,
+                    presentValue,
+                    presentValue * toUsd));
+        }
+        return rows;
+    }
+
     private static double finite(double value, String label) {
         if (!Double.isFinite(value)) {
             throw new IllegalArgumentException(label + " is not finite");
@@ -552,7 +764,8 @@ public class XccyPricingService {
                 null,
                 DEFAULT_FOREIGN_SPREAD,
                 DEFAULT_DOMESTIC_SPREAD,
-                DEFAULT_GEARING);
+                DEFAULT_GEARING,
+                MODE_CONSTANT_NOTIONAL);
         return new XccyPreset(
                 DEMO_PRESET_ID,
                 "USD/EUR overnight basis swap demo",
@@ -560,6 +773,7 @@ public class XccyPricingService {
                         "Demo USD SOFR versus EUR ESTR constant-notional overnight basis swap at "
                                 + "FX %.2f and %+.0f bp EUR basis. The EUR curve is a standalone "
                                 + "ESTR OIS demo, not a cross-currency implied discount curve. %s "
+                                + "A mark-to-market mode is available on the ticket. "
                                 + "Attach the USD SOFR session curve before analyzing.",
                         DEFAULT_FX_SPOT,
                         DEFAULT_FOREIGN_SPREAD * 10_000.0,
@@ -604,6 +818,7 @@ public class XccyPricingService {
             String tenor,
             double foreignSpread,
             double domesticSpread,
-            double gearing) {
+            double gearing,
+            String mode) {
     }
 }

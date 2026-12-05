@@ -6,9 +6,10 @@ import jquant.service.api.curve.dto.OisBootstrapRequest;
 
 import java.time.LocalDate;
 
-@Schema(description = "Constant-notional USD/EUR overnight basis swap ticket. The domestic curve must be "
-        + "USD + SOFR and the foreign curve must be EUR + ESTR. FX spot is a request-local quote in "
-        + "domestic currency per unit of foreign currency.")
+@Schema(description = "USD/EUR overnight basis swap ticket, priced either constant-notional (default) or "
+        + "mark-to-market with a USD-resetting leg. The domestic curve must be USD + SOFR and the foreign "
+        + "curve must be EUR + ESTR. FX spot is a request-local quote in domestic currency per unit of "
+        + "foreign currency.")
 public record XccyRequest(
         @Schema(description = "Valuation date. Must match both curve as-of dates.", example = "2026-12-01")
         @NotNull LocalDate evaluationDate,
@@ -62,6 +63,11 @@ public record XccyRequest(
         Double domesticSpread,
 
         @Schema(description = "Leg gearing. Defaults to 1.0.", example = "1.0")
-        Double gearing
+        Double gearing,
+
+        @Schema(description = "CONSTANT_NOTIONAL (default when omitted) or MARK_TO_MARKET. Mark-to-market "
+                + "resets the USD (domestic) leg every period while the EUR notional stays constant. "
+                + "Unknown modes are rejected.", example = "CONSTANT_NOTIONAL")
+        String mode
 ) {
 }
