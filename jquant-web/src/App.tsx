@@ -10,19 +10,9 @@ import { SofrCapFloorWorkbench } from './components/SofrCapFloorWorkbench';
 import { SwaptionWorkbench } from './components/SwaptionWorkbench';
 import { YieldCurveWorkbench } from './components/YieldCurveWorkbench';
 import { ConvertibleCallableLab } from './components/ConvertibleCallableLab';
+import { WorkbenchNav } from './components/WorkbenchNav';
+import type { ActiveTab } from './components/WorkbenchNav';
 import { XccyWorkbench } from './components/XccyWorkbench';
-
-type ActiveTab =
-  | 'curves'
-  | 'convertibles'
-  | 'bonds'
-  | 'swaptions'
-  | 'cds'
-  | 'equity-trs'
-  | 'xccy'
-  | 'fx-forward'
-  | 'sofr-capfloor'
-  | 'options';
 
 export const App: React.FC = () => {
   const [tab, setTab] = useState<ActiveTab>('curves');
@@ -59,78 +49,7 @@ export const App: React.FC = () => {
           </div>
         </div>
 
-        <nav className="nav-tabs" aria-label="Pricing modules">
-          <button
-            type="button"
-            className={`nav-tab ${tab === 'curves' ? 'active' : ''}`}
-            onClick={() => setTab('curves')}
-          >
-            Yield Curves
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${tab === 'convertibles' ? 'active' : ''}`}
-            onClick={() => setTab('convertibles')}
-          >
-            Convertibles
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${tab === 'bonds' ? 'active' : ''}`}
-            onClick={() => setTab('bonds')}
-          >
-            Fixed-Rate Bonds
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${tab === 'swaptions' ? 'active' : ''}`}
-            onClick={() => setTab('swaptions')}
-          >
-            Swaptions
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${tab === 'cds' ? 'active' : ''}`}
-            onClick={() => setTab('cds')}
-          >
-            CDS
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${tab === 'equity-trs' ? 'active' : ''}`}
-            onClick={() => setTab('equity-trs')}
-          >
-            Equity TRS
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${tab === 'xccy' ? 'active' : ''}`}
-            onClick={() => setTab('xccy')}
-          >
-            XCCY
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${tab === 'fx-forward' ? 'active' : ''}`}
-            onClick={() => setTab('fx-forward')}
-          >
-            FX Forward
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${tab === 'sofr-capfloor' ? 'active' : ''}`}
-            onClick={() => setTab('sofr-capfloor')}
-          >
-            SOFR Cap/Floor
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${tab === 'options' ? 'active' : ''}`}
-            onClick={() => setTab('options')}
-          >
-            Option Engine Lab
-          </button>
-        </nav>
+        <WorkbenchNav activeTab={tab} onSelect={setTab} />
 
         <div className="topbar-right">
           <a
