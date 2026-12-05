@@ -5,8 +5,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 import java.util.List;
 
-@Schema(description = "Constant-notional USD/EUR overnight basis swap pricing result and provenance. "
-        + "NPV and USD leg values are in USD; in-currency leg values are in the leg currency.")
+@Schema(description = "USD/EUR overnight basis swap pricing result and provenance. The constant-notional "
+        + "and mark-to-market modes share the same NPV and fair-spread fields; the mark-to-market mode "
+        + "adds the USD resettable-leg description and projected FX resets. NPV and USD leg values are in "
+        + "USD; in-currency leg values are in the leg currency.")
 public record XccyResponse(
         LocalDate evaluationDate,
         String side,
@@ -33,6 +35,10 @@ public record XccyResponse(
         double fairForeignSpread,
         double fairDomesticSpread,
         String engine,
+        String mode,
+        String resettableLeg,
+        Integer fxResetFixingDays,
+        List<FxResetRow> fxResets,
 
         CurveProvenance domesticCurve,
         CurveProvenance foreignCurve,
@@ -56,6 +62,17 @@ public record XccyResponse(
             boolean curveReused,
             double fxSpot,
             String fxQuoteConvention) {
+    }
+
+    @Schema(description = "One projected FX reset on the USD resettable leg. resetDate is the FX fixing "
+            + "date, valueDate the reset value date, fxRate is USD per EUR and notionalUsd is the reset USD "
+            + "notional. Empty in constant-notional mode.")
+    public record FxResetRow(
+            int index,
+            LocalDate resetDate,
+            LocalDate valueDate,
+            double fxRate,
+            double notionalUsd) {
     }
 
     @Schema(description = "One cash-flow row. NOTIONAL_EXCHANGE identifies the initial and final principal "

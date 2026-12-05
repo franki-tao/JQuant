@@ -11,7 +11,7 @@
 
 **JQuant** is a Java implementation of [QuantLib](https://www.quantlib.org/). It brings the curves, swaps, volatilities, bonds, credit, and options used in everyday institutional pricing onto the JVM, and checks the numbers against official tests.
 
-It is not a line-by-line translation of the C++ sources, and it is not an official QuantLib project. The core library, **JQuanlib**, follows official semantics. On top of it sit a Spring Boot service and a local workbench for running curves, bonds, convertibles, and options.
+It is not a line-by-line translation of the C++ sources, and it is not an official QuantLib project. The core library, **JQuanlib**, follows official semantics. On top of it sit a Spring Boot service and a local workbench — a multi-desk pricing studio (Curves, Rates, Credit, Equity, FX, and Labs).
 
 ## Coverage
 
@@ -33,7 +33,7 @@ flowchart LR
   S --> C["JQuanlib<br/>Java 17 pricing core"]
 ```
 
-The workbench has four labs: Yield Curves, Convertibles, Fixed-Rate Bonds, and Option Engine Lab. The root Maven POM builds JQuanlib and jquant-service only; jquant-web is a separate npm app.
+The workbench opens at a standalone menu home (`/`). Products are grouped by desk: **Curves** (Yield Curves); **Rates** (Fixed-Rate Bonds, Swaptions, SOFR Cap/Floor); **Credit** (CDS); **Equity** (Equity TRS); **FX** (XCCY with constant-notional or mark-to-market, FX Forward, FX Swap); and **Labs** (Convertibles, Option Engine Lab). The root Maven POM builds JQuanlib and jquant-service only; jquant-web is a separate npm app.
 
 ## Quick start
 
@@ -56,7 +56,7 @@ On Windows, start the workbench with `start-jquant.bat` in the repository root. 
 - Workbench UI: <http://localhost:5173>
 - Swagger / OpenAPI: <http://localhost:8080/swagger-ui.html>
 
-A step-by-step English walkthrough of the four workbench tabs, with screenshots and the demo results, is in the [Workbench Tutorial](docs/workbench-tutorial.md).
+A step-by-step English walkthrough of the menu home, the FX desk, and the original labs, with screenshots and the demo results, is in the [Workbench Tutorial](docs/workbench-tutorial.md).
 
 ## Tests
 

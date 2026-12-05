@@ -128,6 +128,10 @@ const fmtNotionalInput = (n: number) =>
 const curveSourceLabel = (reused: boolean) =>
   reused ? 'Cached snapshot' : 'Fresh bootstrap';
 
+/** Human FX convention label; the raw API enum never reaches UI copy. */
+const fxConventionLabel = (convention: string) =>
+  convention === 'DOMESTIC_PER_FOREIGN' ? 'USD per EUR' : convention;
+
 interface FxSwapForm {
   pillars: FxSwapPillarInput[];
   /** Required positive USD per EUR. Demo value only; never silently 1. */
@@ -567,8 +571,9 @@ export const FxSwapWorkbench: React.FC<FxSwapWorkbenchProps> = ({
     : 'Not yet priced';
 
   const fxSpotDisplay = result?.fxSpot ?? fxSpot;
-  const fxConvention =
-    result?.fxQuoteConvention ?? 'DOMESTIC_PER_FOREIGN';
+  const fxConvention = fxConventionLabel(
+    result?.fxQuoteConvention ?? 'DOMESTIC_PER_FOREIGN'
+  );
   const fxSource = fxSummary?.sourceCurrency ?? 'EUR';
   const fxTarget = fxSummary?.targetCurrency ?? 'USD';
   const fxSpotDate = result?.spotDate ?? '—';
@@ -643,8 +648,12 @@ export const FxSwapWorkbench: React.FC<FxSwapWorkbenchProps> = ({
                 </button>
               ))}
             </div>
-            <p className="form-note preset-disclaimer">
-              {presets[0].description}
+            <p
+              className="form-note preset-disclaimer"
+              title={presets[0].description}
+            >
+              Loads demo EUR ESTR pillars, FX spot, near/far rates, EUR notional
+              and far tenor. Keeps your side; quotes are illustrative, not live.
             </p>
           </>
         )}
@@ -725,7 +734,8 @@ export const FxSwapWorkbench: React.FC<FxSwapWorkbenchProps> = ({
               <input
                 type="text"
                 className="fx-forward-locked-input"
-                value="Spot + far tenor"
+                value="Spot + tenor"
+                title="Spot + far tenor, Modified Following on the joint US SOFR / TARGET calendar"
                 disabled
                 readOnly
               />
@@ -908,9 +918,16 @@ export const FxSwapWorkbench: React.FC<FxSwapWorkbenchProps> = ({
             </p>
           </div>
 
-          <button type="submit" className="primary-btn" disabled={loading || !canPrice}>
-            {loading ? 'Pricing with JQuanlib…' : 'Price & Analyze FX Swap'}
-          </button>
+          <div className="fx-swap-action-bar">
+            <button
+              type="submit"
+              className={`primary-btn${loading ? ' is-loading' : ''}`}
+              disabled={loading || !canPrice}
+              aria-busy={loading}
+            >
+              {loading ? 'Pricing with JQuanlib…' : 'Price & Analyze FX Swap'}
+            </button>
+          </div>
         </form>
 
         {curveMissing && (
@@ -1164,7 +1181,7 @@ export const FxSwapWorkbench: React.FC<FxSwapWorkbenchProps> = ({
                 </div>
               </div>
 
-              <div className="analytics-strip fx-forward-analytics">
+              <div className="analytics-strip fx-forward-analytics fx-swap-result-analytics">
                 <div className="analytics-cell">
                   <span className="metric-k">Spot Date</span>
                   <span className="metric-v mono">{result.spotDate}</span>
@@ -1183,7 +1200,7 @@ export const FxSwapWorkbench: React.FC<FxSwapWorkbenchProps> = ({
                 </div>
                 <div className="analytics-cell">
                   <span className="metric-k">Ticket Side</span>
-                  <span className="metric-v fx-forward-side-value">
+                  <span className="metric-v fx-forward-side-value fx-swap-side-value">
                     {result.sideLabel}
                   </span>
                 </div>
@@ -1202,7 +1219,7 @@ export const FxSwapWorkbench: React.FC<FxSwapWorkbenchProps> = ({
                 source-currency total. Near PV (EUR){' '}
                 <span className="mono">{fmtMoney(result.nearPvEur)}</span> · far PV (EUR){' '}
                 <span className="mono">{fmtMoney(result.farPvEur)}</span> ·{' '}
-                {result.fxQuoteConvention}.
+                {fxConvention}.
               </p>
             </div>
 

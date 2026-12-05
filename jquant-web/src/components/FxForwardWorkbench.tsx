@@ -125,6 +125,10 @@ const fmtNotionalInput = (n: number) =>
 const curveSourceLabel = (reused: boolean) =>
   reused ? 'Cached snapshot' : 'Fresh bootstrap';
 
+/** Human FX convention label; the raw API enum never reaches UI copy. */
+const fxConventionLabel = (convention: string) =>
+  convention === 'DOMESTIC_PER_FOREIGN' ? 'USD per EUR' : convention;
+
 interface FxForwardForm {
   pillars: FxForwardPillarInput[];
   /** Required positive USD per EUR. Demo value only; never silently 1. */
@@ -497,8 +501,9 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
     : 'Not yet priced';
 
   const fxSpotDisplay = result?.fxSpot ?? fxSpot;
-  const fxConvention =
-    result?.fxQuoteConvention ?? 'DOMESTIC_PER_FOREIGN';
+  const fxConvention = fxConventionLabel(
+    result?.fxQuoteConvention ?? 'DOMESTIC_PER_FOREIGN'
+  );
   const fxSource = fxSummary?.sourceCurrency ?? 'EUR';
   const fxTarget = fxSummary?.targetCurrency ?? 'USD';
   const fxSpotDate = result?.spotDate ?? '—';
@@ -709,7 +714,7 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
               <span>USD Notional (primary)</span>
               <input
                 type="number"
-                step="1000000"
+                step="any"
                 min={1}
                 value={form.usdNotional}
                 onChange={(e) => updateUsdNotional(Number(e.target.value))}
@@ -719,7 +724,7 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
               <span>EUR Notional (editable)</span>
               <input
                 type="number"
-                step="1000"
+                step="any"
                 min={0}
                 value={form.eurNotionalText}
                 onChange={(e) => updateEurNotional(e.target.value)}
@@ -1048,7 +1053,7 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
                 <span className="mono">{fmtFx(result.contractedForward)}</span> · fair{' '}
                 <span className="mono">{fmtFx(result.fairForward)}</span> · points{' '}
                 <span className="mono">{fmtSignedPips(result.forwardPoints)} pips</span> ·{' '}
-                {result.fxQuoteConvention}. NPV (USD) is the book value; NPV (EUR) is the
+                {fxConvention}. NPV (USD) is the book value; NPV (EUR) is the
                 source-currency engine value.
               </p>
             </div>

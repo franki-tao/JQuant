@@ -101,7 +101,7 @@ export const NAV_GROUPS: NavGroup[] = [
         tab: 'xccy',
         label: 'XCCY',
         path: '/fx/xccy',
-        description: 'Constant-notional USD/EUR overnight basis',
+        description: 'Constant-notional or mark-to-market USD/EUR overnight basis',
       },
       {
         tab: 'fx-forward',

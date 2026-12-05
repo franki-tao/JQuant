@@ -3,6 +3,8 @@ import { api } from '../api/client';
 import type {
   OisBootstrapRequest,
   XccyCashFlowRow,
+  XccyFxResetRow,
+  XccyMode,
   XccyPreset,
   XccyRequest,
   XccyResponse,
@@ -121,6 +123,10 @@ const fmtFx = (n: number) =>
 const fmtNotionalInput = (n: number) =>
   Number.isFinite(n) && n > 0 ? String(Number(n.toFixed(2))) : '';
 
+/** Human FX convention label; the raw API enum never reaches UI copy. */
+const fxConventionLabel = (convention: string) =>
+  convention === 'DOMESTIC_PER_FOREIGN' ? 'USD per EUR' : convention;
+
 const sideLabel = (side: string) =>
   side === 'PAY_DOMESTIC'
     ? 'Pay USD / receive EUR'
@@ -138,6 +144,10 @@ const payLegCurrency = (side: string) =>
 const receiveLegCurrency = (side: string) =>
   side === 'PAY_DOMESTIC' ? 'EUR' : 'USD';
 
+/** Human mode label; the raw API enum never reaches UI copy. */
+const modeLabel = (mode: string | null | undefined) =>
+  mode === 'MARK_TO_MARKET' ? 'Mark-to-market' : 'Constant notional';
+
 interface XccyForm {
   pillars: XccyPillarInput[];
   /** Required positive USD per EUR. Demo value only; never silently 1. */
@@ -147,6 +157,8 @@ interface XccyForm {
   /** Once the user edits EUR, the USD/FX sync stops. */
   eurOverridden: boolean;
   side: XccySide;
+  /** Constant notional by default; MtM resets the USD domestic leg. */
+  mode: XccyMode;
   tenor: string;
   /** Basis points in the UI; sent as a decimal. */
   foreignBasisBpText: string;
@@ -159,6 +171,7 @@ const defaultForm = (): XccyForm => ({
   eurNotionalText: fmtNotionalInput(DEFAULT_USD_NOTIONAL / DEFAULT_FX_SPOT),
   eurOverridden: false,
   side: 'PAY_FOREIGN',
+  mode: 'CONSTANT_NOTIONAL',
   tenor: '5Y',
   foreignBasisBpText: '-25',
 });
@@ -231,6 +244,55 @@ const XccyCashFlowTable: React.FC<XccyCashFlowTableProps> = ({
   </div>
 );
 
+interface XccyFxResetTableProps {
+  rows: XccyFxResetRow[];
+  fixingDays: number | null | undefined;
+}
+
+const XccyFxResetTable: React.FC<XccyFxResetTableProps> = ({
+  rows,
+  fixingDays,
+}) => (
+  <div className="panel">
+    <div className="panel-title-row">
+      <h3>FX Resets ({rows.length})</h3>
+      <span className="muted">USD domestic leg · projected</span>
+    </div>
+    <div className="table-wrap xccy-reset-wrap">
+      <table className="data-table xccy-reset-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Reset Date</th>
+            <th>Value Date</th>
+            <th className="num">FX Rate (USD per EUR)</th>
+            <th className="num">USD Notional</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((reset) => (
+            <tr key={`reset-${reset.index}`}>
+              <td className="mono muted">{reset.index}</td>
+              <td className="mono">{reset.resetDate}</td>
+              <td className="mono">{reset.valueDate}</td>
+              <td className="num mono">{fmtFx(reset.fxRate)}</td>
+              <td className="num mono">{fmtMoney(reset.notionalUsd)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p className="form-note source-footnote">
+      The USD domestic leg resets each period while the EUR notional stays
+      constant. Rates are projected <strong>USD per EUR</strong>; notionals are
+      the reset USD amount for the following period
+      {fixingDays != null
+        ? `, with a ${fixingDays}-day fixing offset.`
+        : '.'}
+    </p>
+  </div>
+);
+
 export const XccyWorkbench: React.FC<XccyWorkbenchProps> = ({
   sharedCurve,
 }) => {
@@ -286,6 +348,7 @@ export const XccyWorkbench: React.FC<XccyWorkbenchProps> = ({
       fxSpot,
       fxQuoteConvention: 'DOMESTIC_PER_FOREIGN',
       side: ticket.side,
+      mode: ticket.mode,
       domesticNotional: ticket.usdNotional,
       foreignNotional,
       tenor: ticket.tenor,
@@ -385,6 +448,15 @@ export const XccyWorkbench: React.FC<XccyWorkbenchProps> = ({
     setError(null);
   };
 
+  // Mode changes the instrument and the resetting leg, so a switch clears the
+  // old result instead of relabelling it. It never fires a request.
+  const selectMode = (next: XccyMode) => {
+    if (next === form.mode) return;
+    setForm((prev) => ({ ...prev, mode: next }));
+    setResult(null);
+    setError(null);
+  };
+
   // Tenor changes the schedule, so the old result is cleared as well.
   const selectTenor = (next: string) => {
     if (next === form.tenor) return;
@@ -396,7 +468,8 @@ export const XccyWorkbench: React.FC<XccyWorkbenchProps> = ({
   /**
    * The demo preset loads EUR pillars, FX, notionals, tenor and basis only.
    * It keeps the session curve and the user's side, resets EUR to USD/FX,
-   * clears the override flag and never fires a request.
+   * clears the override flag, restores constant notional and never fires a
+   * request.
    */
   const applyPreset = (preset: XccyPreset) => {
     const request = preset.request;
@@ -441,6 +514,8 @@ export const XccyWorkbench: React.FC<XccyWorkbenchProps> = ({
           : prev.foreignBasisBpText,
       // Keep the user's side. Applying the demo must not force pay EUR.
       side: prev.side,
+      // The preset is a constant-notional ticket; never auto-switch to MtM.
+      mode: 'CONSTANT_NOTIONAL',
     }));
     setResult(null);
     setError(null);
@@ -510,7 +585,9 @@ export const XccyWorkbench: React.FC<XccyWorkbenchProps> = ({
     : 'Not yet priced';
 
   const fxSpotDisplay = result?.fxSpot ?? fxSpot;
-  const fxConvention = result?.fxQuoteConvention ?? 'DOMESTIC_PER_FOREIGN';
+  const fxConvention = fxConventionLabel(
+    result?.fxQuoteConvention ?? 'DOMESTIC_PER_FOREIGN'
+  );
 
   return (
     <div className="workbench-grid xccy-grid">
@@ -518,7 +595,7 @@ export const XccyWorkbench: React.FC<XccyWorkbenchProps> = ({
       <aside className="panel form-panel">
         <div className="panel-title-row">
           <h2>USD / EUR Cross-Currency Basis</h2>
-          <span className="pill">Constant notional · overnight</span>
+          <span className="pill">{modeLabel(form.mode)} · overnight</span>
         </div>
 
         <div className="discount-source">
@@ -555,6 +632,34 @@ export const XccyWorkbench: React.FC<XccyWorkbenchProps> = ({
           )}
         </div>
 
+        <div className="xccy-mode-row">
+          <div className="source-heading">
+            <span className="source-label">Mode (required)</span>
+            <span className="pill">Notional treatment</span>
+          </div>
+          <div className="segmented cols-2 xccy-mode">
+            <button
+              type="button"
+              className={form.mode === 'CONSTANT_NOTIONAL' ? 'active' : ''}
+              onClick={() => selectMode('CONSTANT_NOTIONAL')}
+            >
+              Constant notional
+            </button>
+            <button
+              type="button"
+              className={form.mode === 'MARK_TO_MARKET' ? 'active' : ''}
+              onClick={() => selectMode('MARK_TO_MARKET')}
+            >
+              Mark-to-market
+            </button>
+          </div>
+          <p className="source-note xccy-mode-note">
+            {form.mode === 'MARK_TO_MARKET'
+              ? 'USD domestic leg resets each period; the EUR notional stays constant and the EUR leg keeps the quoted basis. Changing mode clears the previous result.'
+              : 'USD and EUR notionals stay fixed through the life of the swap. Changing mode clears the previous result.'}
+          </p>
+        </div>
+
         {presets.length > 0 && (
           <>
             <div className="preset-row">
@@ -563,7 +668,7 @@ export const XccyWorkbench: React.FC<XccyWorkbenchProps> = ({
                   key={preset.id}
                   type="button"
                   className="preset-chip"
-                  title={`${preset.description} · loads demo EUR pillars, FX, notionals, tenor and basis; keeps your side`}
+                  title={`${preset.description} · loads demo EUR pillars, FX, notionals, tenor and basis; keeps your side and restores constant notional`}
                   aria-label={`${preset.name}: ${preset.description}`}
                   onClick={() => applyPreset(preset)}
                 >
@@ -686,7 +791,7 @@ export const XccyWorkbench: React.FC<XccyWorkbenchProps> = ({
               <span>USD Notional (domestic)</span>
               <input
                 type="number"
-                step="1000000"
+                step="any"
                 min={1}
                 value={form.usdNotional}
                 onChange={(e) => updateUsdNotional(Number(e.target.value))}
@@ -696,7 +801,7 @@ export const XccyWorkbench: React.FC<XccyWorkbenchProps> = ({
               <span>EUR Notional (foreign)</span>
               <input
                 type="number"
-                step="1000"
+                step="any"
                 min={0}
                 value={form.eurNotionalText}
                 onChange={(e) => updateEurNotional(e.target.value)}
@@ -762,9 +867,16 @@ export const XccyWorkbench: React.FC<XccyWorkbenchProps> = ({
             </p>
           </div>
 
-          <button type="submit" className="primary-btn" disabled={loading || !canPrice}>
-            {loading ? 'Pricing with JQuanlib…' : 'Price & Analyze XCCY'}
-          </button>
+          <div className="xccy-action-bar">
+            <button
+              type="submit"
+              className={`primary-btn${loading ? ' is-loading' : ''}`}
+              disabled={loading || !canPrice}
+              aria-busy={loading}
+            >
+              {loading ? 'Pricing with JQuanlib…' : 'Price & Analyze XCCY'}
+            </button>
+          </div>
         </form>
 
         {curveMissing && (
@@ -960,7 +1072,9 @@ export const XccyWorkbench: React.FC<XccyWorkbenchProps> = ({
             <div className="panel">
               <div className="panel-title-row">
                 <h3>Legs &amp; Execution</h3>
-                <span className="muted">{result.engine}</span>
+                <span className="muted">
+                  {modeLabel(result.mode)} · {result.engine}
+                </span>
               </div>
               <div className="risk-strip">
                 <div className="risk-cell hero">
@@ -999,7 +1113,9 @@ export const XccyWorkbench: React.FC<XccyWorkbenchProps> = ({
                   <span className="metric-k">Engine</span>
                   <span className="metric-v">{result.engine}</span>
                   <span className="metric-note">
-                    constant notional · overnight compounding
+                    {result.mode === 'MARK_TO_MARKET'
+                      ? 'mark-to-market · USD resets each period'
+                      : 'constant notional · overnight compounding'}
                   </span>
                 </div>
                 <div className="risk-cell quiet">
@@ -1057,10 +1173,18 @@ export const XccyWorkbench: React.FC<XccyWorkbenchProps> = ({
                   {fmtBps(result.domesticSpread * 10_000, 1)}
                 </span>{' '}
                 · gearing <span className="mono">{result.gearing.toFixed(2)}×</span> ·{' '}
-                {result.fxQuoteConvention}. The leg NPVs are the signed values returned by
+                {fxConvention}. The leg NPVs are the signed values returned by
                 the API.
               </p>
             </div>
+
+            {result.mode === 'MARK_TO_MARKET' &&
+              (result.fxResets?.length ?? 0) > 0 && (
+                <XccyFxResetTable
+                  rows={result.fxResets ?? []}
+                  fixingDays={result.fxResetFixingDays}
+                />
+              )}
 
             <XccyCashFlowTable
               title={`${payLegLabel(result.side)} Cash Flows (${result.payLegCashFlows.length})`}
@@ -1085,6 +1209,13 @@ export const XccyWorkbench: React.FC<XccyWorkbenchProps> = ({
                 the overnight coupon flows. Amounts and present values are the signed API
                 values and are not re-signed in the UI.
               </p>
+              {result.mode === 'MARK_TO_MARKET' && (
+                <p className="form-note source-footnote">
+                  USD resetting-leg cash flows use the engine-projected reset notionals;
+                  the EUR coupons stay on the constant EUR notional. FX resets are ticket
+                  projections, not historical fixings.
+                </p>
+              )}
               <p className="form-note source-footnote">
                 No live FX feed: the {fmtFx(result.fxSpot)} USD per EUR spot is a demo
                 ticket input. The EUR ESTR curve is an editable standalone OIS demo, not a

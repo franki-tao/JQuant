@@ -848,6 +848,8 @@ export interface EquityTrsPreset extends PresetItem<EquityTrsRequest> {
 
 export type XccySide = 'PAY_FOREIGN' | 'PAY_DOMESTIC';
 
+export type XccyMode = 'CONSTANT_NOTIONAL' | 'MARK_TO_MARKET';
+
 export interface XccyRequest {
   evaluationDate: string;
   /** Presets omit the domestic curve; the workbench attaches the session curve. */
@@ -858,6 +860,8 @@ export interface XccyRequest {
   fxSpot?: number | null;
   fxQuoteConvention?: string;
   side?: XccySide | string;
+  /** CONSTANT_NOTIONAL (default when omitted) or MARK_TO_MARKET (USD resets). */
+  mode?: XccyMode | string;
   domesticNotional?: number | null;
   /** Omitted means the service derives it as domesticNotional / fxSpot. */
   foreignNotional?: number | null;
@@ -898,6 +902,17 @@ export interface XccyCashFlowRow {
   presentValueUsd: number;
 }
 
+export interface XccyFxResetRow {
+  index: number;
+  /** Fixing date of the projected USD reset. */
+  resetDate: string;
+  valueDate: string;
+  /** Projected FX rate in USD per EUR. */
+  fxRate: number;
+  /** Reset USD notional for the following period. */
+  notionalUsd: number;
+}
+
 export interface XccyResponse {
   evaluationDate: string;
   side: string;
@@ -925,8 +940,14 @@ export interface XccyResponse {
   fairForeignSpread: number;
   /** Decimal rate; multiply by 10,000 for the fair USD basis in bp. */
   fairDomesticSpread: number;
-  /** Human label from the service: "Discounting". */
+  /** Human label from the service: "Discounting" or "Discounting MtM". */
   engine: string;
+  mode: XccyMode | string;
+  /** "DOMESTIC" in mark-to-market mode; null in constant-notional mode. */
+  resettableLeg?: string | null;
+  fxResetFixingDays?: number | null;
+  /** Empty in constant-notional mode. */
+  fxResets?: XccyFxResetRow[] | null;
 
   domesticCurve: XccyCurveProvenance;
   foreignCurve: XccyCurveProvenance;
