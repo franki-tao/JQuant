@@ -16,6 +16,9 @@ import type {
   FxForwardPreset,
   FxForwardRequest,
   FxForwardResponse,
+  FxSwapPreset,
+  FxSwapRequest,
+  FxSwapResponse,
   HealthResponse,
   HybridBondPresets,
   OisBootstrapRequest,
@@ -144,6 +147,15 @@ export const api = {
 
   analyzeFxForward: (payload: FxForwardRequest) =>
     requestJson<FxForwardResponse>('/api/v1/fx-forward/analyze', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getFxSwapPresets: () =>
+    requestJson<FxSwapPreset[]>('/api/v1/fx-swap/presets'),
+
+  analyzeFxSwap: (payload: FxSwapRequest) =>
+    requestJson<FxSwapResponse>('/api/v1/fx-swap/analyze', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
