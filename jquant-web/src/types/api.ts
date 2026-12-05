@@ -845,3 +845,99 @@ export interface EquityTrsPreset extends PresetItem<EquityTrsRequest> {
   currency: string;
   overnightIndex: string;
 }
+
+export type XccySide = 'PAY_FOREIGN' | 'PAY_DOMESTIC';
+
+export interface XccyRequest {
+  evaluationDate: string;
+  /** Presets omit the domestic curve; the workbench attaches the session curve. */
+  domesticCurve?: OisBootstrapRequest | null;
+  /** Standalone EUR ESTR demo OIS curve, not a cross-currency implied discount. */
+  foreignCurve?: OisBootstrapRequest | null;
+  /** Required strictly positive USD per EUR spot. */
+  fxSpot?: number | null;
+  fxQuoteConvention?: string;
+  side?: XccySide | string;
+  domesticNotional?: number | null;
+  /** Omitted means the service derives it as domesticNotional / fxSpot. */
+  foreignNotional?: number | null;
+  tenor?: string | null;
+  /** Never sent by the workbench; the service locks the start to spot T+2. */
+  startDate?: string | null;
+  endDate?: string | null;
+  /** Decimal EUR basis spread (-0.0025 = -25 bp). */
+  foreignSpread?: number | null;
+  domesticSpread?: number | null;
+  gearing?: number | null;
+}
+
+export interface XccyCurveProvenance {
+  currency: string;
+  overnightIndex: string;
+  interpolation: string;
+  interpolatorTrait: string;
+  evaluationDate: string;
+  referenceDate: string;
+  curveEnd: string;
+  settlementDays: number;
+  curveDayCounter: string;
+  curveReused: boolean;
+  fxSpot: number;
+  fxQuoteConvention: string;
+}
+
+export interface XccyCashFlowRow {
+  index: number;
+  paymentDate: string;
+  type: 'INTEREST' | 'NOTIONAL_EXCHANGE' | string;
+  currency: string;
+  /** Signed API amount; the pay leg's initial exchange is negative. */
+  amount: number;
+  discountFactor: number;
+  presentValue: number;
+  presentValueUsd: number;
+}
+
+export interface XccyResponse {
+  evaluationDate: string;
+  side: string;
+  domesticNotional: number;
+  foreignNotional: number;
+  startDate: string;
+  endDate: string;
+  tenor: string | null;
+  foreignSpread: number;
+  domesticSpread: number;
+  gearing: number;
+  fxSpot: number;
+  fxQuoteConvention: string;
+  domesticCurrency: string;
+  foreignCurrency: string;
+  domesticIndex: string;
+  foreignIndex: string;
+
+  npv: number;
+  payLegNpvUsd: number;
+  receiveLegNpvUsd: number;
+  payLegNpvInCcy: number;
+  receiveLegNpvInCcy: number;
+  /** Decimal rate; multiply by 10,000 for the fair EUR basis in bp. */
+  fairForeignSpread: number;
+  /** Decimal rate; multiply by 10,000 for the fair USD basis in bp. */
+  fairDomesticSpread: number;
+  /** Human label from the service: "Discounting". */
+  engine: string;
+
+  domesticCurve: XccyCurveProvenance;
+  foreignCurve: XccyCurveProvenance;
+  payLegCashFlows: XccyCashFlowRow[];
+  receiveLegCashFlows: XccyCashFlowRow[];
+  elapsedMs: number;
+}
+
+export interface XccyPreset extends PresetItem<XccyRequest> {
+  domesticCurrency: string;
+  domesticOvernightIndex: string;
+  foreignCurrency: string;
+  foreignOvernightIndex: string;
+}

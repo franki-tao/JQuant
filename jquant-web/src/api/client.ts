@@ -25,6 +25,9 @@ import type {
   SwaptionPreset,
   VanillaOptionRequest,
   VanillaOptionResponse,
+  XccyPreset,
+  XccyRequest,
+  XccyResponse,
 } from '../types/api';
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -118,6 +121,14 @@ export const api = {
 
   analyzeEquityTrs: (payload: EquityTrsRequest) =>
     requestJson<EquityTrsResponse>('/api/v1/equity-trs/analyze', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getXccyPresets: () => requestJson<XccyPreset[]>('/api/v1/xccy/presets'),
+
+  analyzeXccy: (payload: XccyRequest) =>
+    requestJson<XccyResponse>('/api/v1/xccy/analyze', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
