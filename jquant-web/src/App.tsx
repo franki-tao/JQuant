@@ -4,6 +4,7 @@ import type { HealthResponse, OisBootstrapRequest } from './types/api';
 import { BondWorkbench } from './components/BondWorkbench';
 import { CdsWorkbench } from './components/CdsWorkbench';
 import { EquityTrsWorkbench } from './components/EquityTrsWorkbench';
+import { FxForwardWorkbench } from './components/FxForwardWorkbench';
 import { OptionLab } from './components/OptionLab';
 import { SwaptionWorkbench } from './components/SwaptionWorkbench';
 import { YieldCurveWorkbench } from './components/YieldCurveWorkbench';
@@ -18,6 +19,7 @@ type ActiveTab =
   | 'cds'
   | 'equity-trs'
   | 'xccy'
+  | 'fx-forward'
   | 'options';
 
 export const App: React.FC = () => {
@@ -107,6 +109,13 @@ export const App: React.FC = () => {
           </button>
           <button
             type="button"
+            className={`nav-tab ${tab === 'fx-forward' ? 'active' : ''}`}
+            onClick={() => setTab('fx-forward')}
+          >
+            FX Forward
+          </button>
+          <button
+            type="button"
             className={`nav-tab ${tab === 'options' ? 'active' : ''}`}
             onClick={() => setTab('options')}
           >
@@ -145,6 +154,8 @@ export const App: React.FC = () => {
           <EquityTrsWorkbench sharedCurve={bootstrappedCurve} />
         ) : tab === 'xccy' ? (
           <XccyWorkbench sharedCurve={bootstrappedCurve} />
+        ) : tab === 'fx-forward' ? (
+          <FxForwardWorkbench sharedCurve={bootstrappedCurve} />
         ) : (
           <OptionLab />
         )}
