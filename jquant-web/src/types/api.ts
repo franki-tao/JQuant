@@ -1037,3 +1037,106 @@ export interface FxForwardPreset extends PresetItem<FxForwardRequest> {
   eurCurrency: string;
   eurOvernightIndex: string;
 }
+
+export type SofrCapFloorType = 'CAP' | 'FLOOR';
+
+export type SofrCapFloorSide = 'BUY' | 'SELL';
+
+export type SofrCapFloorStrikeSource =
+  | 'EXPLICIT'
+  | 'ATM_PLUS_100BP'
+  | 'ATM_MINUS_100BP';
+
+/**
+ * Spot-starting USD SOFR compounded Cap/Floor ticket. The current design
+ * wraps each official overnight-indexed coupon in a naked capped/floored
+ * coupon priced by the Black compounding overnight pricer; it is not a
+ * classic Ibor CapFloor.
+ *
+ * `usdCurve` is required by the service but omitted from the curated preset,
+ * which the web ticket attaches from the Yield Curves session. `strike` is
+ * omitted when the ticket uses the ATM +/- 100 bp default.
+ */
+export interface SofrCapFloorRequest {
+  evaluationDate: string;
+  type: SofrCapFloorType;
+  side: SofrCapFloorSide;
+  notional: number;
+  /** Closed list: 1Y, 2Y, 3Y, 5Y, 7Y, 10Y. */
+  tenor: string;
+  /** Absolute strike as a decimal rate. Omit for ATM +/- 100 bp. */
+  strike?: number;
+  /** Flat Black (shifted-lognormal) optionlet vol as a decimal, not live. */
+  flatVol: number;
+  usdCurve?: OisBootstrapRequest;
+}
+
+export interface SofrCapFloorCurveProvenance {
+  currency: string;
+  overnightIndex: string;
+  interpolation: string;
+  interpolatorTrait: string;
+  evaluationDate: string;
+  referenceDate: string;
+  curveEnd: string;
+  settlementDays: number;
+  curveDayCounter: string;
+  curveReused: boolean;
+}
+
+export interface SofrCapFloorVolatilityProvenance {
+  flatVol: number;
+  /** Human label from the service: "Black". */
+  model: string;
+  /** Human label from the service: "SHIFTED_LOGNORMAL". */
+  volatilityType: string;
+  displacement: number;
+  live: boolean;
+  note: string;
+}
+
+export interface SofrCapFloorCashFlowRow {
+  index: number;
+  paymentDate: string;
+  accrualStart: string;
+  accrualEnd: string;
+  fixingDate: string;
+  rate: number;
+  discountFactor: number;
+  /** Buy-perspective PV. Sell flips only headline NPV and premium. */
+  presentValue: number;
+}
+
+export interface SofrCapFloorResponse {
+  evaluationDate: string;
+  type: SofrCapFloorType;
+  side: SofrCapFloorSide;
+  notional: number;
+  tenor: string;
+  startDate: string;
+  endDate: string;
+  /** ATM rate from CashFlows.atmRate on the uncapped overnight leg. */
+  atmRate: number;
+  /** Absolute strike actually used by the naked optionlet coupons. */
+  strike: number;
+  strikeSource: SofrCapFloorStrikeSource;
+  flatVol: number;
+  /** Exact engine label: Black compounding overnight (experimental). */
+  engine: string;
+  /** NPV in USD. Sell flips the sign. */
+  npvUsd: number;
+  /** npvUsd / notional * 10,000. */
+  premiumBp: number;
+  conventions: string;
+  usdCurve: SofrCapFloorCurveProvenance;
+  volatility: SofrCapFloorVolatilityProvenance;
+  cashFlows: SofrCapFloorCashFlowRow[];
+  disclaimer: string;
+  elapsedMs: number;
+}
+
+export interface SofrCapFloorPreset extends PresetItem<SofrCapFloorRequest> {
+  currency: string;
+  overnightIndex: string;
+  demoFlatVol: number;
+}

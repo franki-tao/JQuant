@@ -22,6 +22,9 @@ import type {
   OisBootstrapResponse,
   OisCurvePreset,
   PresetItem,
+  SofrCapFloorPreset,
+  SofrCapFloorRequest,
+  SofrCapFloorResponse,
   SwapAnalyzeRequest,
   SwapAnalyzeResponse,
   SwapPreset,
@@ -141,6 +144,15 @@ export const api = {
 
   analyzeFxForward: (payload: FxForwardRequest) =>
     requestJson<FxForwardResponse>('/api/v1/fx-forward/analyze', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getSofrCapFloorPresets: () =>
+    requestJson<SofrCapFloorPreset[]>('/api/v1/sofr-capfloor/presets'),
+
+  analyzeSofrCapFloor: (payload: SofrCapFloorRequest) =>
+    requestJson<SofrCapFloorResponse>('/api/v1/sofr-capfloor/analyze', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

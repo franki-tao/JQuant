@@ -1410,3 +1410,84 @@ body {
   padding: 5px 8px;
   white-space: nowrap;
 }
+
+/* ------------------------------------------------------------------ */
+/* SOFR Cap/Floor tab: ticket grid, locked conventions, optionlets      */
+/* ------------------------------------------------------------------ */
+
+.workbench-grid.sofr-capfloor-grid {
+  grid-template-columns: 380px 1fr;
+}
+
+@media (max-width: 1024px) {
+  .workbench-grid.sofr-capfloor-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.param-form input.sofr-capfloor-locked-input {
+  width: 100%;
+  background: #09101d;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  outline: none;
+}
+
+.sofr-capfloor-type button,
+.sofr-capfloor-side button,
+.sofr-capfloor-strike-mode button {
+  font-size: 10.5px;
+  line-height: 1.25;
+  padding: 7px 6px;
+}
+
+.bond-metrics-primary.sofr-capfloor-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 1200px) {
+  .bond-metrics-primary.sofr-capfloor-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .bond-metrics-primary.sofr-capfloor-metrics {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sofr-capfloor-analytics {
+  margin-top: 10px;
+}
+
+.sofr-capfloor-conventions {
+  margin-top: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sofr-capfloor-conventions .analytics-cell .metric-v {
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: normal;
+}
+
+.risk-cell .metric-v.sofr-capfloor-engine-value {
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: normal;
+}
+
+.sofr-capfloor-cashflow-table {
+  font-size: 11.5px;
+}
+
+.sofr-capfloor-cashflow-table th,
+.sofr-capfloor-cashflow-table td {
+  padding: 5px 8px;
+  white-space: nowrap;
+}
