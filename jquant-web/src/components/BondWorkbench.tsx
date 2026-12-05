@@ -593,6 +593,33 @@ export const BondWorkbench: React.FC<BondWorkbenchProps> = ({ sharedCurve }) => 
               )}
             </div>
 
+            {oisModeResult && result.bucketedIr01 != null && result.bucketedIr01.length > 0 && (
+              <div className="panel">
+                <div className="panel-title-row">
+                  <h3>Bucketed IR01 · per 1bp</h3>
+                  <span className="muted">key-rate continuous zero · OIS</span>
+                </div>
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Tenor</th>
+                        <th className="num">IR01</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {result.bucketedIr01.map((row) => (
+                        <tr key={row.tenor}>
+                          <td className="mono">{row.tenor}</td>
+                          <td className="num mono emerald">{fmtMoney(row.ir01)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
             <div className="panel">
               <div className="panel-title-row">
                 <h3>Analytics</h3>

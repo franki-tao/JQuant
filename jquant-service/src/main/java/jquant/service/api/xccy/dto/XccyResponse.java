@@ -1,6 +1,7 @@
 package jquant.service.api.xccy.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jquant.service.api.risk.Ir01Bucket;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -50,7 +51,11 @@ public record XccyResponse(
         @Schema(description = "EUR IR01: NPV(+1bp continuous zero on EUR ESTR) minus base NPV, USD per +1bp")
         double eurIr01,
         @Schema(description = "FX delta: NPV_USD(spot × 1.01) minus base NPV, USD per +1% relative spot")
-        double fxDeltaUsd
+        double fxDeltaUsd,
+        @Schema(description = "USD SOFR key-rate IR01 buckets (12 tenors)")
+        List<Ir01Bucket> usdBucketedIr01,
+        @Schema(description = "EUR ESTR key-rate IR01 buckets (12 tenors)")
+        List<Ir01Bucket> eurBucketedIr01
 ) {
 
     @Schema(description = "OIS curve provenance rebuilt request-locally on the pricing worker. fxSpot and "

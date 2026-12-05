@@ -17,6 +17,7 @@ import jquant.pricingengines.swaption.BlackSwaptionEngine;
 import jquant.service.api.curve.OisCurveCache;
 import jquant.service.api.curve.OisCurveFactory;
 import jquant.service.api.curve.dto.OisBootstrapRequest;
+import jquant.service.api.risk.Ir01Bucket;
 import jquant.service.api.risk.RiskBumpHelpers;
 import jquant.service.api.swaption.dto.EuropeanSwaptionRequest;
 import jquant.service.api.swaption.dto.EuropeanSwaptionResponse;
@@ -784,24 +785,25 @@ public class SwaptionPricingService {
             // DON-82 IR01: freeze base strike/vol; rebuild on +1bp zero-spreaded curve.
             YieldTermStructure spreadedCurve =
                     RiskBumpHelpers.zeroSpreaded(curve.curve(), RiskBumpHelpers.BP);
-            Handle<YieldTermStructure> spreadedHandle = new Handle<>(spreadedCurve, true);
-            OvernightIndex bumpedIndex = OisCurveFactory.indexOnCurve(
-                    curve.summary().overnightIndex(), spreadedHandle);
-            OvernightIndexedSwap bumpedSwap = new MakeOIS(normalized.swapTenor(), bumpedIndex)
-                    .withNominal(normalized.notional())
-                    .withType("RECEIVER".equals(normalized.side()) ? Swap.Type.Receiver : Swap.Type.Payer)
-                    .withEffectiveDate(startDate)
-                    .withDiscountingTermStructure(spreadedHandle)
-                    .withTelescopicValueDates(true)
-                    .withFixedRate(strike)
-                    .makeSwap();
-            Swaption bumpedSwaption = new Swaption(bumpedSwap, new EuropeanExercise(exerciseDate));
-            PricingEngine bumpedEngine = "NORMAL".equals(normalized.volatilityType())
-                    ? BachelierSwaptionEngine.withVolatility(spreadedHandle, volHandle)
-                    : BlackSwaptionEngine.withVolatility(spreadedHandle, volHandle);
-            bumpedSwaption.setPricingEngine(bumpedEngine);
-            double bumpedNpv = finite(bumpedSwaption.NPV(), "swaption bumped NPV");
-            double ir01 = bumpedNpv - npv;
+            double ir01 = priceSwaptionOnCurve(
+                    normalized, curve.summary().overnightIndex(), startDate, exerciseDate,
+                    strike, volHandle, spreadedCurve) - npv;
+
+            // DON-83 bucketed IR01: same freeze, triangular key-rate bumps.
+            OvernightIndex calendarIndex = OisCurveFactory.createIndex(
+                    curve.summary().currency(), curve.summary().overnightIndex()).index();
+            Date[] keyDates = RiskBumpHelpers.keyRateDates(
+                    curve.curve(), calendarIndex, curve.summary().settlementDays());
+            List<Ir01Bucket> bucketedIr01 = new ArrayList<>(RiskBumpHelpers.KEY_RATE_TENORS.size());
+            for (int i = 0; i < RiskBumpHelpers.KEY_RATE_TENORS.size(); i++) {
+                YieldTermStructure keyCurve = RiskBumpHelpers.zeroSpreadedAtKeyRate(
+                        curve.curve(), keyDates, i, RiskBumpHelpers.BP);
+                double bumpedNpv = priceSwaptionOnCurve(
+                        normalized, curve.summary().overnightIndex(), startDate, exerciseDate,
+                        strike, volHandle, keyCurve);
+                bucketedIr01.add(new Ir01Bucket(
+                        RiskBumpHelpers.KEY_RATE_TENORS.get(i), bumpedNpv - npv));
+            }
             // The engine reports impliedVolatility as stdDev / sqrt(T); guard the invariant
             // so a later upstream change cannot silently decouple the two.
             double reconstructedStdDev = interpolatedVolatility * Math.sqrt(timeToExpiry);
@@ -903,12 +905,40 @@ public class SwaptionPricingService {
                     Settlement.Type.Physical.name(),
                     Settlement.Method.PhysicalOTC.name(),
                     (System.nanoTime() - startNanos) / 1_000_000.0,
-                    ir01);
+                    ir01,
+                    bucketedIr01);
         } catch (IllegalArgumentException ex) {
             throw ex;
         } catch (RuntimeException ex) {
             throw new IllegalArgumentException("Swaption pricing failed: " + ex.getMessage(), ex);
         }
+    }
+
+    /** Rebuild a frozen-strike European swaption on {@code discountCurve} (DON-82/83). */
+    private static double priceSwaptionOnCurve(
+            Normalized normalized,
+            String overnightIndexName,
+            Date startDate,
+            Date exerciseDate,
+            double strike,
+            Handle<SwaptionVolatilityStructure> volHandle,
+            YieldTermStructure discountCurve) {
+        Handle<YieldTermStructure> spreadedHandle = new Handle<>(discountCurve, true);
+        OvernightIndex bumpedIndex = OisCurveFactory.indexOnCurve(overnightIndexName, spreadedHandle);
+        OvernightIndexedSwap bumpedSwap = new MakeOIS(normalized.swapTenor(), bumpedIndex)
+                .withNominal(normalized.notional())
+                .withType("RECEIVER".equals(normalized.side()) ? Swap.Type.Receiver : Swap.Type.Payer)
+                .withEffectiveDate(startDate)
+                .withDiscountingTermStructure(spreadedHandle)
+                .withTelescopicValueDates(true)
+                .withFixedRate(strike)
+                .makeSwap();
+        Swaption bumpedSwaption = new Swaption(bumpedSwap, new EuropeanExercise(exerciseDate));
+        PricingEngine bumpedEngine = "NORMAL".equals(normalized.volatilityType())
+                ? BachelierSwaptionEngine.withVolatility(spreadedHandle, volHandle)
+                : BlackSwaptionEngine.withVolatility(spreadedHandle, volHandle);
+        bumpedSwaption.setPricingEngine(bumpedEngine);
+        return finite(bumpedSwaption.NPV(), "swaption bumped NPV");
     }
 
     private static void checkGridBounds(

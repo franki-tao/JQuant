@@ -76,6 +76,8 @@ Key results (from the shot above):
 | PV01 | 4,567.39 (\|fixed-leg BPS\| · 1bp annuity) |
 | Engine | DiscountingSwapEngine |
 
+This Curves-tab DV01 re-bootstraps the OIS helpers after a parallel quote bump. Bond, swaption, and SOFR Cap/Floor IR01 on the Rates tickets use a request-local continuous zero spread on the attached curve instead, and do not re-bootstrap quotes.
+
 There are 10 annual **FIXED** vs **OVERNIGHT** cash flows through 2031-12-03:
 
 ![Cash-flow table for the 5Y USD SOFR OIS](assets/workbench-tutorial/03-swap-cashflows.png)
@@ -95,11 +97,15 @@ There are 10 annual **FIXED** vs **OVERNIGHT** cash flows through 2031-12-03:
 
 ## 3. Fixed-Rate Bonds
 
-1. Open the **Fixed-Rate Bonds** tab.
+Open **Rates · Fixed-Rate Bonds** (`/rates/bonds`). The ticket discounts on either the session **OIS curve** or a standalone **FLAT** yield. The walkthrough below keeps the FLAT preset; the OIS-mode subsection after it covers the curve-based IR01 strip and bucket table.
+
+### Flat discount (US Treasury 5Y)
+
+1. Open the **Fixed-Rate Bonds** tab and switch mode to **Flat yield** (presets keep your chosen mode).
 2. Select the **US Treasury 5Y (4.25%)** preset.
 3. Click **Price & Analyze Bond**.
 
-The engine badge is **DiscountingBondEngine**. The preset uses evaluation and issue dates of 2025-01-15, maturity 2030-01-15, face 1,000,000, a 4.25% coupon, and a 4.50% flat discount rate.
+The engine badge is **DiscountingBondEngine**. The preset uses evaluation and issue dates of 2025-01-15, maturity 2030-01-15, face 1,000,000, a 4.25% coupon, and a 4.50% flat discount rate. FLAT mode still returns a parallel **IR01 · per 1bp** hero (continuous +1bp zero on the request-local flat curve) and keeps **DV01 · central ±1bp** secondary. There is no **Bucketed IR01** table in FLAT mode.
 
 ![US Treasury 5Y bond results, quote bump-and-revalue, and price-yield curve](assets/workbench-tutorial/04a-bond-results.png)
 
@@ -136,6 +142,46 @@ The cash-flow schedule has 11 flows, from 2025-07-15 through the 2030-01-15 rede
 | 9 | 2029-07-16 | COUPON | 21,250.00 | 0.818522 | 17,393.58 |
 | 10 | 2030-01-15 | COUPON | 21,250.00 | 0.800510 | 17,010.84 |
 | 11 | 2030-01-15 | REDEMPTION | 1,000,000.00 | 0.800510 | 800,510.13 |
+
+### OIS curve mode
+
+1. Bootstrap the **USD SOFR OIS** session curve on Yield Curves (evaluation date 2026-12-01 in these shots).
+2. Open **Rates · Fixed-Rate Bonds** (`/rates/bonds`) and switch mode to **OIS curve**.
+3. Keep a demo fixed-rate bond on the ticket (face 1,000,000) and click **Price & Analyze Bond**.
+
+Pricing stays on **DiscountingBondEngine**. The risk strip is titled **Risk vs OIS curve**. The primary hero is **IR01 · per 1bp** — the change in settlement value after a request-local continuous +1bp zero spread on the attached OIS curve. **DV01 · central ±1bp** remains secondary (OIS quote re-bootstrap / method badge as returned). Par Z-spread and related analytics stay as before.
+
+Below the strip, **Bucketed IR01 · per 1bp** lists twelve key-rate tenors:
+
+`1M`, `3M`, `6M`, `1Y`, `2Y`, `3Y`, `5Y`, `7Y`, `10Y`, `15Y`, `20Y`, `30Y`.
+
+Each row is the settlement-value change from a triangular continuous-zero bump at that key. The table columns are **Tenor** and **IR01**. FLAT mode omits this table.
+
+![Bond OIS risk strip and twelve-row bucketed IR01 table](assets/workbench-tutorial/13-bond-ois-bucketed-ir01.png)
+
+*OIS-mode Fixed-Rate Bond after Price & Analyze: IR01 · per 1bp and DV01 · central ±1bp in the risk strip, with the Bucketed IR01 · per 1bp table (12 tenors) below.*
+
+## European Swaptions
+
+Open **Rates · Swaptions** (`/rates/swaptions`) after a USD SOFR session curve is attached. Load a demo European swaption preset (ATM matrix or constant vol as offered on the ticket) and click **Price & Analyze**.
+
+The result strip includes **IR01 · per 1bp**: NPV change after a continuous +1bp zero spread on the discount/forecast curve used by the engine. Under it, **Bucketed IR01 · per 1bp** shows the same twelve tenors as the bond OIS table (`1M` … `30Y`), each a triangular key-rate bump. No separate official QuantLib risk document is implied; these are workbench sensitivities on the demo ticket.
+
+## SOFR Cap/Floor
+
+Open **Rates · SOFR Cap/Floor** (`/rates/sofr-capfloor`) with the session USD SOFR curve attached. Load the demo notional / tenor / flat vol as offered, keep Cap or Floor and the chosen side, then click **Price & Analyze**.
+
+**IR01 · per 1bp** is the change in **signed NPV** after a continuous +1bp zero spread (the same sign convention as the headline NPV, including Sell). **Bucketed IR01 · per 1bp** uses the twelve-tenor key-rate grid on that signed NPV. Optional screenshot slot:
+
+![SOFR Cap/Floor IR01 hero and bucketed IR01 table](assets/workbench-tutorial/15-sofr-capfloor-bucketed-ir01.png)
+
+*SOFR Cap/Floor after Price & Analyze: IR01 · per 1bp on signed NPV and the Bucketed IR01 · per 1bp table.*
+
+## CDS
+
+Open **Credit · CDS** (`/credit/cds`) after a USD SOFR session curve is attached. The demo loads an illustrative USD senior par-spread pillar set (not live). Price & Analyze requires a valid pillar set; there is no silent flat-hazard fallback.
+
+The risk hero is **CS01 · par-spread bump**: every par-spread pillar is shifted +1bp and the same ticket is repriced. Buy protection and sell protection flip the CS01 sign with the NPV convention. CDS does **not** expose IR01 or a bucketed IR01 table on this workbench.
 
 ## 4. Convertibles
 
@@ -234,6 +280,20 @@ Key results (from the shot above):
 | Engine | Discounting |
 | Notionals | USD 10,000,000 / EUR 9,090,909.09 |
 
+The same Price click also fills three risk heroes and a dual-currency bucket table (values come from the live ticket; they are not copied into this guide):
+
+| Risk hero | Meaning |
+| --- | --- |
+| **USD IR01 · per 1bp** | USD NPV change after continuous +1bp zero on the session USD SOFR curve |
+| **EUR IR01 · per 1bp** | USD NPV change after continuous +1bp zero on the EUR ESTR demo curve |
+| **FX delta · per 1%** | USD NPV change after a +1% relative bump of the quoted USD-per-EUR spot |
+
+**Bucketed IR01 · per 1bp** lists the twelve key-rate tenors (`1M`, `3M`, `6M`, `1Y`, `2Y`, `3Y`, `5Y`, `7Y`, `10Y`, `15Y`, `20Y`, `30Y`) with columns **Tenor**, **USD IR01**, and **EUR IR01** (triangular continuous-zero bumps, one currency at a time).
+
+![XCCY constant-notional risk heroes and dual-currency bucketed IR01 table](assets/workbench-tutorial/14-xccy-bucketed-ir01.png)
+
+*Constant-notional XCCY after Price & Analyze: USD IR01 · per 1bp, EUR IR01 · per 1bp, and FX delta · per 1%, with the Tenor | USD IR01 | EUR IR01 bucket table.*
+
 ### Mark-to-market
 
 On the same ticket, switch **Mode** to **Mark-to-market**. That clears the previous result. The USD notional resets each period; the EUR notional stays constant and remains the basis (quoted-spread) leg. Click **Price & Analyze XCCY** once (first click on the default 10mm ticket).
@@ -252,6 +312,8 @@ Key results (from the shot above):
 | Engine | Discounting MtM |
 | Notionals | USD 10,000,000.00 / EUR 9,090,909.09 |
 
+Mark-to-market returns the same three risk heroes (**USD IR01 · per 1bp**, **EUR IR01 · per 1bp**, **FX delta · per 1%**) and the same twelve-tenor dual-currency **Bucketed IR01 · per 1bp** table as constant-notional. Values differ with the MtM cash-flow schedule; do not copy the constant-notional NPV/spread figures into the risk strip.
+
 The **FX Resets** panel lists 20 projected resets on the USD domestic leg (FX in USD per EUR, period reset notionals in USD):
 
 ![FX Resets panel on the default mark-to-market XCCY ticket, 20 rows](assets/workbench-tutorial/12-xccy-mtm-default-fx-resets.png)
@@ -261,6 +323,8 @@ The **FX Resets** panel lists 20 projected resets on the USD domestic leg (FX in
 ## 7. FX Forward
 
 **FX · FX Forward** (`/fx/fx-forward`) is the spot-starting USD/EUR outright forward on the same FX desk. It uses the session USD SOFR curve and a standalone EUR ESTR demo, with a demo spot of 1.10 USD per EUR (not live). Price & Analyze is disabled until a USD SOFR session curve is attached; a blocked Price button is a muted slate control, not a live teal CTA. For a near+far package of two official forwards, use the FX Swap ticket in the next section.
+
+After a successful Price, the ticket shows **FX delta · per 1%**: the USD NPV change from a +1% relative bump of the quoted USD-per-EUR spot (contracted rate held). There is no IR01 hero and no bucketed IR01 table on FX Forward in this workbench.
 
 ## 8. FX Swap
 
@@ -291,3 +355,5 @@ Key results (from the shot above):
 | Contracted swap points | +0.0 |
 | Fair near/far | 1.1000 / 1.1061 |
 | Engine | Discounting × 2 |
+
+The same Price click also returns **FX delta · per 1%** (USD NPV change from a +1% relative spot bump, contracted near/far held). FX Swap does not expose IR01 or a bucketed IR01 table.

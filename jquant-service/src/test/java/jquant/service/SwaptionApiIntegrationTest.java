@@ -114,6 +114,17 @@ class SwaptionApiIntegrationTest {
         double ir01 = response.path("ir01").asDouble();
         assertThat(ir01).isFinite();
         assertThat(ir01).isNotEqualTo(0.0);
+        JsonNode buckets = response.path("bucketedIr01");
+        assertThat(buckets.isArray()).isTrue();
+        assertThat(buckets.size()).isEqualTo(12);
+        boolean anyNonZero = false;
+        for (JsonNode row : buckets) {
+            assertThat(row.path("ir01").asDouble()).isFinite();
+            if (Math.abs(row.path("ir01").asDouble()) > 1.0e-8) {
+                anyNonZero = true;
+            }
+        }
+        assertThat(anyNonZero).isTrue();
         assertThat(response.path("atmForward").asDouble()).isBetween(0.005, 0.10);
         assertThat(response.path("timeToExpiry").asDouble()).isCloseTo(5.0, within(0.05));
         assertThat(response.path("swapLength").asDouble()).isCloseTo(10.0, within(0.05));

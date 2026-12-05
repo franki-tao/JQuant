@@ -69,6 +69,11 @@ export interface DiscountCurveSummary {
   curveReused: boolean;
 }
 
+export interface Ir01Bucket {
+  tenor: string;
+  ir01: number;
+}
+
 export interface FixedRateBondResponse {
   evaluationDate: string;
   settlementDate: string;
@@ -99,6 +104,8 @@ export interface FixedRateBondResponse {
   dv01Method: string;
   /** +1bp continuous zero-spread IR01 on settlementValue (distinct from quoteBump). */
   ir01: number;
+  /** Key-rate IR01 buckets on OIS; null in FLAT mode. */
+  bucketedIr01: Ir01Bucket[] | null;
 }
 
 export interface VanillaOptionRequest {
@@ -581,6 +588,8 @@ export interface EuropeanSwaptionResponse {
   elapsedMs: number;
   /** +1bp continuous zero-spread IR01 on NPV (USD). */
   ir01: number;
+  /** Key-rate IR01 buckets (12 tenors). */
+  bucketedIr01: Ir01Bucket[] | null;
 }
 
 export interface SwaptionPreset {
@@ -964,6 +973,10 @@ export interface XccyResponse {
   eurIr01: number;
   /** FX delta per +1% relative spot (USD). */
   fxDeltaUsd: number;
+  /** USD SOFR key-rate IR01 buckets. */
+  usdBucketedIr01: Ir01Bucket[];
+  /** EUR ESTR key-rate IR01 buckets. */
+  eurBucketedIr01: Ir01Bucket[];
 }
 
 export interface XccyPreset extends PresetItem<XccyRequest> {
@@ -1283,6 +1296,8 @@ export interface SofrCapFloorResponse {
   elapsedMs: number;
   /** +1bp continuous zero-spread IR01 on signed headline NPV (USD). */
   ir01: number;
+  /** Key-rate IR01 buckets on signed NPV. */
+  bucketedIr01: Ir01Bucket[] | null;
 }
 
 export interface SofrCapFloorPreset extends PresetItem<SofrCapFloorRequest> {

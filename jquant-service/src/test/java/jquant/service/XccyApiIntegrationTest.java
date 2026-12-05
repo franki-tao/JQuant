@@ -138,6 +138,7 @@ class XccyApiIntegrationTest {
         assertThat(usdIr01).isFinite().isNotEqualTo(0.0);
         assertThat(eurIr01).isFinite().isNotEqualTo(0.0);
         assertThat(fxDeltaUsd).isFinite().isNotEqualTo(0.0);
+        assertBucketedIr01(response, usdIr01, eurIr01);
 
         double fairForeignSpread = response.path("fairForeignSpread").asDouble();
         double fairDomesticSpread = response.path("fairDomesticSpread").asDouble();
@@ -326,9 +327,12 @@ class XccyApiIntegrationTest {
         assertThat(response.path("npv").asDouble()).isFinite();
         assertThat(response.path("fairForeignSpread").asDouble()).isFinite();
         assertThat(response.path("fairDomesticSpread").asDouble()).isFinite();
-        assertThat(response.path("usdIr01").asDouble()).isFinite().isNotEqualTo(0.0);
-        assertThat(response.path("eurIr01").asDouble()).isFinite().isNotEqualTo(0.0);
+        double usdIr01 = response.path("usdIr01").asDouble();
+        double eurIr01 = response.path("eurIr01").asDouble();
+        assertThat(usdIr01).isFinite().isNotEqualTo(0.0);
+        assertThat(eurIr01).isFinite().isNotEqualTo(0.0);
         assertThat(response.path("fxDeltaUsd").asDouble()).isFinite().isNotEqualTo(0.0);
+        assertBucketedIr01(response, usdIr01, eurIr01);
 
         JsonNode resets = response.path("fxResets");
         assertThat(resets.size()).isEqualTo(20);
@@ -517,4 +521,34 @@ class XccyApiIntegrationTest {
         assertThat(last.path("currency").asText()).isEqualTo(currency);
         assertThat(last.path("amount").asDouble()).isCloseTo(finalAmount, within(1.0e-6));
     }
+    private static void assertBucketedIr01(JsonNode response, double usdIr01, double eurIr01) {
+        JsonNode usdBuckets = response.path("usdBucketedIr01");
+        JsonNode eurBuckets = response.path("eurBucketedIr01");
+        assertThat(usdBuckets.isArray()).isTrue();
+        assertThat(eurBuckets.isArray()).isTrue();
+        assertThat(usdBuckets.size()).isEqualTo(12);
+        assertThat(eurBuckets.size()).isEqualTo(12);
+        double usdSum = 0.0;
+        double eurSum = 0.0;
+        for (int i = 0; i < 12; i++) {
+            double u = usdBuckets.get(i).path("ir01").asDouble();
+            double e = eurBuckets.get(i).path("ir01").asDouble();
+            assertThat(u).isFinite();
+            assertThat(e).isFinite();
+            usdSum += u;
+            eurSum += e;
+        }
+        double usdRel = Math.abs(usdSum - usdIr01) / Math.max(Math.abs(usdIr01), 1.0);
+        double eurRel = Math.abs(eurSum - eurIr01) / Math.max(Math.abs(eurIr01), 1.0);
+        System.out.println("DON-83 XCCY bucket sums: usdSum=" + usdSum + " usdIr01=" + usdIr01
+                + " usdRel=" + usdRel + " eurSum=" + eurSum + " eurIr01=" + eurIr01
+                + " eurRel=" + eurRel);
+        assertThat(usdRel)
+                .as("USD bucket sum vs usdIr01 relative gap=%s sum=%s ir01=%s", usdRel, usdSum, usdIr01)
+                .isLessThan(0.25);
+        assertThat(eurRel)
+                .as("EUR bucket sum vs eurIr01 relative gap=%s sum=%s ir01=%s", eurRel, eurSum, eurIr01)
+                .isLessThan(0.25);
+    }
+
 }

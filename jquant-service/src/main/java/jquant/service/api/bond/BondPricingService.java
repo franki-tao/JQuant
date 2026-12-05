@@ -7,6 +7,7 @@ import jquant.RelinkableHandle;
 import jquant.Settings;
 import jquant.cashflows.Duration;
 import jquant.cashflows.Redemption;
+import jquant.indexes.OvernightIndex;
 import jquant.instruments.Bond;
 import jquant.instruments.FixedRateBond;
 import jquant.instruments.QuoteBumpRevalue;
@@ -18,6 +19,7 @@ import jquant.service.api.bond.dto.FixedRateBondResponse;
 import jquant.service.api.curve.OisCurveCache;
 import jquant.service.api.curve.OisCurveFactory;
 import jquant.service.api.curve.dto.OisBootstrapRequest;
+import jquant.service.api.risk.Ir01Bucket;
 import jquant.service.api.risk.RiskBumpHelpers;
 import jquant.service.common.QuantTypeMapper;
 import jquant.service.execution.QuantExecutionGuard;
@@ -301,16 +303,55 @@ public class BondPricingService {
 
         // DON-82 IR01: +1bp continuous zero spread on the same discount curve
         // used for settlementValue (FLAT or OIS). Dedicated Handle — does not
-        // mutate the RelinkableHandle link used by quoteBump.
-        YieldTermStructure spreadedCurve =
-                RiskBumpHelpers.zeroSpreaded(discountCurve, RiskBumpHelpers.BP);
-        bond.setPricingEngine(new DiscountingBondEngine(new Handle<>(spreadedCurve, true)));
-        double bumpedSettlementValue = bond.settlementValue();
-        bond.setPricingEngine(new DiscountingBondEngine(curveHandle));
-        if (!Double.isFinite(bumpedSettlementValue)) {
-            throw new IllegalArgumentException("IR01 bump produced a non-finite settlement value");
+        // mutate the RelinkableHandle link used by quoteBump. Restore the base
+        // engine in finally (DON-83 refinement).
+        DiscountingBondEngine baseEngine = new DiscountingBondEngine(curveHandle);
+        double ir01;
+        try {
+            YieldTermStructure spreadedCurve =
+                    RiskBumpHelpers.zeroSpreaded(discountCurve, RiskBumpHelpers.BP);
+            bond.setPricingEngine(new DiscountingBondEngine(new Handle<>(spreadedCurve, true)));
+            double bumpedSettlementValue = bond.settlementValue();
+            if (!Double.isFinite(bumpedSettlementValue)) {
+                throw new IllegalArgumentException("IR01 bump produced a non-finite settlement value");
+            }
+            ir01 = bumpedSettlementValue - settlementValue;
+        } finally {
+            bond.setPricingEngine(baseEngine);
         }
-        double ir01 = bumpedSettlementValue - settlementValue;
+
+        // DON-83 bucketed IR01: OIS only. FLAT returns null (no pillar structure).
+        List<Ir01Bucket> bucketedIr01 = null;
+        if (mode == DiscountMode.OIS_CURVE) {
+            OvernightIndex index = null;
+            int settlementDays = 0;
+            if (curveSummary != null && curveSummary.overnightIndex() != null) {
+                index = OisCurveFactory.createIndex(
+                        curveSummary.currency(), curveSummary.overnightIndex()).index();
+                settlementDays = curveSummary.settlementDays();
+            }
+            Date[] keyDates = RiskBumpHelpers.keyRateDates(discountCurve, index, settlementDays);
+            bucketedIr01 = new ArrayList<>(RiskBumpHelpers.KEY_RATE_TENORS.size());
+            for (int i = 0; i < RiskBumpHelpers.KEY_RATE_TENORS.size(); i++) {
+                try {
+                    YieldTermStructure keyCurve = RiskBumpHelpers.zeroSpreadedAtKeyRate(
+                            discountCurve, keyDates, i, RiskBumpHelpers.BP);
+                    bond.setPricingEngine(new DiscountingBondEngine(new Handle<>(keyCurve, true)));
+                    double bumped = bond.settlementValue();
+                    if (!Double.isFinite(bumped)) {
+                        throw new IllegalArgumentException(
+                                "bucketed IR01 bump at "
+                                        + RiskBumpHelpers.KEY_RATE_TENORS.get(i)
+                                        + " produced a non-finite settlement value");
+                    }
+                    bucketedIr01.add(new Ir01Bucket(
+                            RiskBumpHelpers.KEY_RATE_TENORS.get(i),
+                            bumped - settlementValue));
+                } finally {
+                    bond.setPricingEngine(baseEngine);
+                }
+            }
+        }
 
         double ytm = BondFunctions.yield(
                 bond,
@@ -418,7 +459,8 @@ public class BondPricingService {
                 req.marketCleanPrice(),
                 marketZSpread == null ? null : marketZSpread * 10_000.0,
                 mode == DiscountMode.FLAT ? FLAT_DV01_METHOD : OIS_DV01_METHOD,
-                ir01);
+                ir01,
+                bucketedIr01);
     }
 
     /**

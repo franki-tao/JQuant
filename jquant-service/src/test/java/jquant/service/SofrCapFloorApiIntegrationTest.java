@@ -114,6 +114,17 @@ class SofrCapFloorApiIntegrationTest {
         assertThat(premiumBp).isCloseTo(npv / DEMO_NOTIONAL * 10_000.0, within(1.0e-9));
         double ir01 = response.path("ir01").asDouble();
         assertThat(ir01).isFinite();
+        JsonNode buckets = response.path("bucketedIr01");
+        assertThat(buckets.isArray()).isTrue();
+        assertThat(buckets.size()).isEqualTo(12);
+        boolean anyNonZero = false;
+        for (JsonNode row : buckets) {
+            assertThat(row.path("ir01").asDouble()).isFinite();
+            if (Math.abs(row.path("ir01").asDouble()) > 1.0e-8) {
+                anyNonZero = true;
+            }
+        }
+        assertThat(anyNonZero).isTrue();
 
         JsonNode curve = response.path("usdCurve");
         assertThat(curve.path("currency").asText()).isEqualTo("USD");
