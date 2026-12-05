@@ -6,6 +6,7 @@ import { CdsWorkbench } from './components/CdsWorkbench';
 import { EquityTrsWorkbench } from './components/EquityTrsWorkbench';
 import { FxForwardWorkbench } from './components/FxForwardWorkbench';
 import { OptionLab } from './components/OptionLab';
+import { SofrCapFloorWorkbench } from './components/SofrCapFloorWorkbench';
 import { SwaptionWorkbench } from './components/SwaptionWorkbench';
 import { YieldCurveWorkbench } from './components/YieldCurveWorkbench';
 import { ConvertibleCallableLab } from './components/ConvertibleCallableLab';
@@ -20,6 +21,7 @@ type ActiveTab =
   | 'equity-trs'
   | 'xccy'
   | 'fx-forward'
+  | 'sofr-capfloor'
   | 'options';
 
 export const App: React.FC = () => {
@@ -116,6 +118,13 @@ export const App: React.FC = () => {
           </button>
           <button
             type="button"
+            className={`nav-tab ${tab === 'sofr-capfloor' ? 'active' : ''}`}
+            onClick={() => setTab('sofr-capfloor')}
+          >
+            SOFR Cap/Floor
+          </button>
+          <button
+            type="button"
             className={`nav-tab ${tab === 'options' ? 'active' : ''}`}
             onClick={() => setTab('options')}
           >
@@ -156,6 +165,8 @@ export const App: React.FC = () => {
           <XccyWorkbench sharedCurve={bootstrappedCurve} />
         ) : tab === 'fx-forward' ? (
           <FxForwardWorkbench sharedCurve={bootstrappedCurve} />
+        ) : tab === 'sofr-capfloor' ? (
+          <SofrCapFloorWorkbench sharedCurve={bootstrappedCurve} />
         ) : (
           <OptionLab />
         )}
