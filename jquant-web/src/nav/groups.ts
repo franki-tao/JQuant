@@ -13,6 +13,7 @@ export type ActiveTab =
   | 'equity-trs'
   | 'xccy'
   | 'fx-forward'
+  | 'fx-swap'
   | 'sofr-capfloor'
   | 'options';
 
@@ -107,6 +108,12 @@ export const NAV_GROUPS: NavGroup[] = [
         label: 'FX Forward',
         path: '/fx/fx-forward',
         description: 'Spot-starting USD/EUR outright forward',
+      },
+      {
+        tab: 'fx-swap',
+        label: 'FX Swap',
+        path: '/fx/fx-swap',
+        description: 'Spot-starting USD/EUR near+far forward swap',
       },
     ],
   },

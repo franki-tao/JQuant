@@ -52,13 +52,14 @@ class FxForwardApiIntegrationTest {
         mockMvc.perform(get("/api/v1/system/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
-                .andExpect(jsonPath("$.modules.length()").value(11))
+                .andExpect(jsonPath("$.modules.length()").value(12))
                 .andExpect(jsonPath("$.modules[5]").value("swaptions"))
                 .andExpect(jsonPath("$.modules[6]").value("cds"))
                 .andExpect(jsonPath("$.modules[7]").value("equity-trs"))
                 .andExpect(jsonPath("$.modules[8]").value("xccy"))
                 .andExpect(jsonPath("$.modules[9]").value("fx-forward"))
-                .andExpect(jsonPath("$.modules[10]").value("sofr-capfloor"));
+                .andExpect(jsonPath("$.modules[10]").value("sofr-capfloor"))
+                .andExpect(jsonPath("$.modules[11]").value("fx-swap"));
 
         mockMvc.perform(get("/api/v1/fx-forward/presets"))
                 .andExpect(status().isOk())

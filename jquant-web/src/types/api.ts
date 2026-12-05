@@ -1038,6 +1038,119 @@ export interface FxForwardPreset extends PresetItem<FxForwardRequest> {
   eurOvernightIndex: string;
 }
 
+export type FxSwapSide =
+  | 'BUY_EUR_NEAR_SELL_EUR_FAR'
+  | 'SELL_EUR_NEAR_BUY_EUR_FAR';
+
+export interface FxSwapRequest {
+  evaluationDate: string;
+  /** Presets omit the USD curve; the workbench attaches the session curve. */
+  usdCurve?: OisBootstrapRequest | null;
+  /** Standalone EUR ESTR demo OIS curve, not a cross-currency implied discount. */
+  eurCurve?: OisBootstrapRequest | null;
+  /** Required strictly positive USD per EUR spot. */
+  fxSpot?: number | null;
+  fxQuoteConvention?: string;
+  /** Default BUY_EUR_NEAR_SELL_EUR_FAR; the opposite code flips both legs. */
+  side?: FxSwapSide | string;
+  /** EUR source notional, the primary ticket size. */
+  eurNotional?: number | null;
+  /** Required strictly positive near outright in USD per EUR. */
+  nearOutright?: number | null;
+  /** Points-primary far input in signed EURUSD pips; default 0. */
+  farPoints?: number | null;
+  /** Explicit far outright override; when present it wins. */
+  farOutright?: number | null;
+  /** Closed far-tenor list; defaults to 3M. */
+  farTenor?: string | null;
+}
+
+export interface FxSwapCurveProvenance {
+  currency: string;
+  overnightIndex: string;
+  interpolation: string;
+  interpolatorTrait: string;
+  evaluationDate: string;
+  referenceDate: string;
+  curveEnd: string;
+  settlementDays: number;
+  curveDayCounter: string;
+  curveReused: boolean;
+}
+
+export interface FxSwapFxProvenance {
+  sourceCurrency: string;
+  targetCurrency: string;
+  quote: string;
+  spot: number;
+  quoteConvention: string;
+  spotDate: string;
+  nearDate: string;
+  farDate: string;
+}
+
+export interface FxSwapDeliveryRow {
+  index: number;
+  leg: 'NEAR' | 'FAR' | string;
+  currency: string;
+  direction: 'PAY' | 'RECEIVE' | string;
+  notional: number;
+  valueDate: string;
+  discountFactor: number;
+  presentValue: number;
+  presentValueUsd: number;
+}
+
+export interface FxSwapResponse {
+  evaluationDate: string;
+  side: string;
+  sideLabel: string;
+  eurNotional: number;
+  nearUsdNotional: number;
+  farUsdNotional: number;
+  spotDate: string;
+  nearDate: string;
+  farDate: string;
+  farTenor: string;
+  fxSpot: number;
+  fxQuoteConvention: string;
+  contractedNearOutright: number;
+  contractedFarOutright: number;
+  /** (contractedFar - contractedNear) * 10,000, signed EURUSD pips. */
+  contractedSwapPoints: number;
+  fairNearOutright: number;
+  fairFarOutright: number;
+  /** (fairFar - fairNear) * 10,000, signed EURUSD pips. */
+  fairSwapPoints: number;
+  usdCurrency: string;
+  eurCurrency: string;
+
+  /** Book NPV in USD: the sum of both legs' official target-currency values. */
+  npvUsd: number;
+  /** Source-currency NPV in EUR: the sum of both legs' official values. */
+  npvEur: number;
+  nearPvUsd: number;
+  farPvUsd: number;
+  nearPvEur: number;
+  farPvEur: number;
+  /** Human label from the service: "Discounting × 2". */
+  engine: string;
+
+  usdCurve: FxSwapCurveProvenance;
+  eurCurve: FxSwapCurveProvenance;
+  fx: FxSwapFxProvenance;
+  deliveries: FxSwapDeliveryRow[];
+  disclaimer: string;
+  elapsedMs: number;
+}
+
+export interface FxSwapPreset extends PresetItem<FxSwapRequest> {
+  usdCurrency: string;
+  usdOvernightIndex: string;
+  eurCurrency: string;
+  eurOvernightIndex: string;
+}
+
 export type SofrCapFloorType = 'CAP' | 'FLOOR';
 
 export type SofrCapFloorSide = 'BUY' | 'SELL';

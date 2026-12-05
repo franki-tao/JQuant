@@ -1774,3 +1774,39 @@ body {
 .home-not-found {
   max-width: 520px;
 }
+
+/* ------------------------------------------------------------------ */
+/* FX Swap tab: points-primary far input, derived notionals, engine     */
+/* ------------------------------------------------------------------ */
+
+.fx-swap-side button {
+  font-size: 10px;
+  line-height: 1.3;
+  padding: 7px 5px;
+}
+
+.fx-swap-derived {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 10px;
+}
+
+.fx-swap-derived .analytics-cell .metric-v {
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+
+.fx-swap-engine-value {
+  font-size: 13px;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.fx-swap-rates .analytics-cell .metric-v {
+  font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  .fx-swap-derived {
+    grid-template-columns: 1fr;
+  }
+}
