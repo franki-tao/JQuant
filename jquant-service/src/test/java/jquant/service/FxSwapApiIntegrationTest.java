@@ -152,6 +152,7 @@ class FxSwapApiIntegrationTest {
         double farPvEur = response.path("farPvEur").asDouble();
         assertThat(npvUsd).isFinite();
         assertThat(npvEur).isFinite();
+        assertThat(response.path("fxDeltaUsd").asDouble()).isFinite().isNotEqualTo(0.0);
         assertThat(nearPvUsd).isFinite();
         assertThat(farPvUsd).isFinite();
         assertThat(nearPvEur).isFinite();

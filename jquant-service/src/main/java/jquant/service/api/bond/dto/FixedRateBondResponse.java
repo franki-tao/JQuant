@@ -38,7 +38,9 @@ public record FixedRateBondResponse(
         @Schema(description = "Z-spread in bp at marketCleanPrice; null unless marketCleanPrice was supplied")
         Double marketZSpreadBps,
         @Schema(description = "Human-readable description of the quote-bump risk method")
-        String dv01Method
+        String dv01Method,
+        @Schema(description = "Parallel IR01: settlementValue(+1bp continuous zero spread via ZeroSpreadedTermStructure) minus base settlementValue; distinct from quoteBump central DV01")
+        double ir01
 ) {
     @Schema(description = "Bootstrapped OIS curve provenance and cache status")
     public record DiscountCurveSummary(

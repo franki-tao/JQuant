@@ -110,6 +110,12 @@ class BondCurveApiIntegrationTest {
         assertThat(bump.path("downSettlementValue").asDouble())
                 .isGreaterThan(bump.path("baseSettlementValue").asDouble());
 
+        // DON-82: ZeroSpreaded IR01 on settlementValue (distinct from quoteBump).
+        double ir01 = response.path("ir01").asDouble();
+        assertThat(ir01).isFinite();
+        assertThat(ir01).isLessThan(0.0); // long fixed
+        assertThat(Math.abs(ir01)).isBetween(10.0, 50_000.0); // 1mm face, not absurd
+
         JsonNode cashFlows = response.path("cashFlows");
         assertThat(cashFlows.size()).isEqualTo(8); // 7 remaining coupons + redemption
         double pvSum = 0.0;
@@ -136,6 +142,11 @@ class BondCurveApiIntegrationTest {
         assertThat(response.path("cashFlows").size()).isEqualTo(11);
         assertThat(response.path("priceYieldCurve").size()).isEqualTo(17);
         assertThat(response.path("quoteBump").path("centralPvChange").asDouble()).isLessThan(0.0);
+
+        double ir01 = response.path("ir01").asDouble();
+        assertThat(ir01).isFinite();
+        assertThat(ir01).isLessThan(0.0);
+        assertThat(Math.abs(ir01)).isBetween(10.0, 50_000.0);
     }
 
     @Test

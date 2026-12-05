@@ -10,6 +10,7 @@ import jquant.quotes.SimpleQuote;
 import jquant.service.api.curve.OisCurveCache;
 import jquant.service.api.curve.OisCurveFactory;
 import jquant.service.api.curve.dto.OisBootstrapRequest;
+import jquant.service.api.risk.RiskBumpHelpers;
 import jquant.service.api.fxforward.dto.FxForwardPreset;
 import jquant.service.api.fxforward.dto.FxForwardRequest;
 import jquant.service.api.fxforward.dto.FxForwardResponse;
@@ -363,6 +364,21 @@ public class FxForwardPricingService {
             double forwardPoints =
                     (fairForward - normalized.fxSpot()) * 10_000.0;
 
+            // DON-82 FX delta: freeze contracted notionals; bump request-local spot only.
+            Handle<Quote> bumpedSpotHandle = new Handle<>(
+                    new SimpleQuote(RiskBumpHelpers.bumpedFxSpot(normalized.fxSpot())), true);
+            FxForward bumped = new FxForward(
+                    normalized.eurNotional(), Currencies.eur(),
+                    normalized.usdNotional(), Currencies.usd(),
+                    valueDate,
+                    paySourceCurrency,
+                    OisCurveFactory.DEFAULT_SETTLEMENT_DAYS,
+                    jointCalendar());
+            bumped.setPricingEngine(
+                    new DiscountingFxForwardEngine(eurHandle, usdHandle, bumpedSpotHandle));
+            double fxDeltaUsd = finite(
+                    bumped.npvTargetCurrency(), "FX forward bumped NPV in USD") - npvUsd;
+
             List<FxForwardResponse.DeliveryRow> deliveries = deliveries(
                     normalized, eur.curve(), usd.curve(), valueDate);
 
@@ -396,7 +412,8 @@ public class FxForwardPricingService {
                             normalized.spotDate(),
                             normalized.valueDate()),
                     deliveries,
-                    (System.nanoTime() - startNanos) / 1_000_000.0);
+                    (System.nanoTime() - startNanos) / 1_000_000.0,
+                    fxDeltaUsd);
         } catch (IllegalArgumentException ex) {
             throw ex;
         } catch (RuntimeException ex) {

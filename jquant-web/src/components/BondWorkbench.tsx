@@ -539,11 +539,13 @@ export const BondWorkbench: React.FC<BondWorkbenchProps> = ({ sharedCurve }) => 
               </div>
               <div className="risk-strip">
                 <div className="risk-cell hero">
-                  <span className="metric-k">Par Z-spread</span>
+                  <span className="metric-k">IR01 · per 1bp</span>
                   <span className="metric-v mono emerald">
-                    {fmtBps(result.parZSpreadBps)}
+                    {fmtMoney(result.ir01)}
                   </span>
-                  <span className="metric-note">spread that reprices at clean 100</span>
+                  <span className="metric-note">
+                    +1bp continuous zero spread · settlement value
+                  </span>
                 </div>
                 <div className="risk-cell">
                   <span className="metric-k">DV01 · central ±1bp</span>
@@ -551,6 +553,13 @@ export const BondWorkbench: React.FC<BondWorkbenchProps> = ({ sharedCurve }) => 
                     {fmtMoney(result.quoteBump.centralPvChange)}
                   </span>
                   <span className="metric-note">{result.dv01Method}</span>
+                </div>
+                <div className="risk-cell">
+                  <span className="metric-k">Par Z-spread</span>
+                  <span className="metric-v mono">
+                    {fmtBps(result.parZSpreadBps)}
+                  </span>
+                  <span className="metric-note">spread that reprices at clean 100</span>
                 </div>
                 {result.marketZSpreadBps != null && (
                   <div className="risk-cell">

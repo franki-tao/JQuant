@@ -44,7 +44,13 @@ public record XccyResponse(
         CurveProvenance foreignCurve,
         List<CashFlowRow> payLegCashFlows,
         List<CashFlowRow> receiveLegCashFlows,
-        double elapsedMs
+        double elapsedMs,
+        @Schema(description = "USD IR01: NPV(+1bp continuous zero on USD SOFR) minus base NPV, USD per +1bp")
+        double usdIr01,
+        @Schema(description = "EUR IR01: NPV(+1bp continuous zero on EUR ESTR) minus base NPV, USD per +1bp")
+        double eurIr01,
+        @Schema(description = "FX delta: NPV_USD(spot × 1.01) minus base NPV, USD per +1% relative spot")
+        double fxDeltaUsd
 ) {
 
     @Schema(description = "OIS curve provenance rebuilt request-locally on the pricing worker. fxSpot and "

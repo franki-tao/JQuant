@@ -18,6 +18,7 @@ import jquant.quotes.SimpleQuote;
 import jquant.service.api.curve.OisCurveCache;
 import jquant.service.api.curve.OisCurveFactory;
 import jquant.service.api.curve.dto.OisBootstrapRequest;
+import jquant.service.api.risk.RiskBumpHelpers;
 import jquant.service.api.xccy.dto.XccyPreset;
 import jquant.service.api.xccy.dto.XccyRequest;
 import jquant.service.api.xccy.dto.XccyResponse;
@@ -531,6 +532,40 @@ public class XccyPricingService {
                 engine = ENGINE_CONSTANT;
             }
 
+            // DON-82 risks: freeze normalized notionals/spreads/side; bump one
+            // curve or spot at a time. Sequential inside the same guard.
+            YieldTermStructure usdSpreaded =
+                    RiskBumpHelpers.zeroSpreaded(domestic.curve(), RiskBumpHelpers.BP);
+            YieldTermStructure eurSpreaded =
+                    RiskBumpHelpers.zeroSpreaded(foreign.curve(), RiskBumpHelpers.BP);
+            double usdIr01 = finite(
+                    priceEngineNpv(
+                            normalized, schedule,
+                            new Handle<>(usdSpreaded, true),
+                            foreignHandle,
+                            normalized.fxSpot(),
+                            domestic.summary().overnightIndex(),
+                            foreign.summary().overnightIndex()) - npv,
+                    "usdIr01");
+            double eurIr01 = finite(
+                    priceEngineNpv(
+                            normalized, schedule,
+                            domesticHandle,
+                            new Handle<>(eurSpreaded, true),
+                            normalized.fxSpot(),
+                            domestic.summary().overnightIndex(),
+                            foreign.summary().overnightIndex()) - npv,
+                    "eurIr01");
+            double fxDeltaUsd = finite(
+                    priceEngineNpv(
+                            normalized, schedule,
+                            domesticHandle,
+                            foreignHandle,
+                            RiskBumpHelpers.bumpedFxSpot(normalized.fxSpot()),
+                            domestic.summary().overnightIndex(),
+                            foreign.summary().overnightIndex()) - npv,
+                    "fxDeltaUsd");
+
             XccyResponse.CurveProvenance domesticProvenance =
                     provenance(domestic, normalized);
             XccyResponse.CurveProvenance foreignProvenance =
@@ -569,13 +604,85 @@ public class XccyPricingService {
                     foreignProvenance,
                     payCashFlows,
                     receiveCashFlows,
-                    (System.nanoTime() - startNanos) / 1_000_000.0);
+                    (System.nanoTime() - startNanos) / 1_000_000.0,
+                    usdIr01,
+                    eurIr01,
+                    fxDeltaUsd);
         } catch (IllegalArgumentException ex) {
             throw ex;
         } catch (RuntimeException ex) {
             throw new IllegalArgumentException(
                     "XCCY pricing failed: " + ex.getMessage(), ex);
         }
+    }
+
+
+    /**
+     * Request-local engine NPV for risk bumps. Freezes schedule, notionals,
+     * spreads, gearing and side from {@code normalized}; only the supplied
+     * curve handles and FX spot change.
+     */
+    private static double priceEngineNpv(
+            Normalized normalized,
+            Schedule schedule,
+            Handle<YieldTermStructure> domesticHandle,
+            Handle<YieldTermStructure> foreignHandle,
+            double fxSpot,
+            String domesticOvernightIndex,
+            String foreignOvernightIndex) {
+        Handle<jquant.Quote> fxSpotHandle =
+                new Handle<>(new SimpleQuote(fxSpot), true);
+        OvernightIndex domesticIndex = OisCurveFactory.indexOnCurve(
+                domesticOvernightIndex, domesticHandle);
+        OvernightIndex foreignIndex = OisCurveFactory.indexOnCurve(
+                foreignOvernightIndex, foreignHandle);
+        boolean payForeign = "PAY_FOREIGN".equals(normalized.side());
+
+        if (MODE_MARK_TO_MARKET.equals(normalized.mode())) {
+            MtMCrossCurrencyBasisSwap.Type type = payForeign
+                    ? MtMCrossCurrencyBasisSwap.Type.ReceiveFxBaseCurrency
+                    : MtMCrossCurrencyBasisSwap.Type.PayFxBaseCurrency;
+            MtMCrossCurrencyBasisSwap mtm =
+                    new MtMCrossCurrencyBasisSwap(
+                            type,
+                            normalized.domesticNotional(), Currencies.usd(),
+                            schedule, domesticIndex,
+                            normalized.domesticSpread(), normalized.gearing(),
+                            normalized.foreignNotional(), Currencies.eur(),
+                            schedule, foreignIndex,
+                            normalized.foreignSpread(), normalized.gearing(),
+                            /*isFxBaseCurrencyLegResettable=*/ true);
+            mtm.setPricingEngine(
+                    new DiscountingMtMCrossCurrencyBasisSwapEngine(
+                            Currencies.usd(), domesticHandle,
+                            Currencies.eur(), foreignHandle, fxSpotHandle));
+            return finite(mtm.NPV(), "XCCY MtM bumped NPV");
+        }
+
+        OvernightIndex payIndex = payForeign ? foreignIndex : domesticIndex;
+        OvernightIndex receiveIndex = payForeign ? domesticIndex : foreignIndex;
+        double payNotional = payForeign
+                ? normalized.foreignNotional() : normalized.domesticNotional();
+        double receiveNotional = payForeign
+                ? normalized.domesticNotional() : normalized.foreignNotional();
+        double paySpread = payForeign
+                ? normalized.foreignSpread() : normalized.domesticSpread();
+        double receiveSpread = payForeign
+                ? normalized.domesticSpread() : normalized.foreignSpread();
+        Currency payCurrency = payForeign ? Currencies.eur() : Currencies.usd();
+        Currency receiveCurrency = payForeign ? Currencies.usd() : Currencies.eur();
+
+        ConstNotionalCrossCurrencyBasisSwap xccy =
+                new ConstNotionalCrossCurrencyBasisSwap(
+                        payNotional, payCurrency, schedule, payIndex,
+                        paySpread, normalized.gearing(),
+                        receiveNotional, receiveCurrency, schedule, receiveIndex,
+                        receiveSpread, normalized.gearing());
+        xccy.setPricingEngine(
+                new DiscountingConstNotionalCrossCurrencySwapEngine(
+                        Currencies.usd(), domesticHandle,
+                        Currencies.eur(), foreignHandle, fxSpotHandle));
+        return finite(xccy.NPV(), "XCCY bumped NPV");
     }
 
     private static XccyResponse.CurveProvenance provenance(

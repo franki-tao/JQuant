@@ -128,6 +128,7 @@ class FxForwardApiIntegrationTest {
         double npvEur = response.path("npvEur").asDouble();
         assertThat(npvUsd).isFinite();
         assertThat(npvEur).isFinite();
+        assertThat(response.path("fxDeltaUsd").asDouble()).isFinite().isNotEqualTo(0.0);
         // Source-currency NPV divided by the USD book NPV is spot, up to the
         // two-day settlement-versus-reference discount stub.
         assertThat(npvEur)

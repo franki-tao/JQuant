@@ -17,6 +17,7 @@ import jquant.pricingengines.swaption.BlackSwaptionEngine;
 import jquant.service.api.curve.OisCurveCache;
 import jquant.service.api.curve.OisCurveFactory;
 import jquant.service.api.curve.dto.OisBootstrapRequest;
+import jquant.service.api.risk.RiskBumpHelpers;
 import jquant.service.api.swaption.dto.EuropeanSwaptionRequest;
 import jquant.service.api.swaption.dto.EuropeanSwaptionResponse;
 import jquant.service.api.swaption.dto.SwaptionPreset;
@@ -779,6 +780,28 @@ public class SwaptionPricingService {
             double engineSwapLength = number(results, "swapLength");
             double stdDev = number(results, "stdDev");
             double interpolatedVolatility = number(results, "impliedVolatility");
+
+            // DON-82 IR01: freeze base strike/vol; rebuild on +1bp zero-spreaded curve.
+            YieldTermStructure spreadedCurve =
+                    RiskBumpHelpers.zeroSpreaded(curve.curve(), RiskBumpHelpers.BP);
+            Handle<YieldTermStructure> spreadedHandle = new Handle<>(spreadedCurve, true);
+            OvernightIndex bumpedIndex = OisCurveFactory.indexOnCurve(
+                    curve.summary().overnightIndex(), spreadedHandle);
+            OvernightIndexedSwap bumpedSwap = new MakeOIS(normalized.swapTenor(), bumpedIndex)
+                    .withNominal(normalized.notional())
+                    .withType("RECEIVER".equals(normalized.side()) ? Swap.Type.Receiver : Swap.Type.Payer)
+                    .withEffectiveDate(startDate)
+                    .withDiscountingTermStructure(spreadedHandle)
+                    .withTelescopicValueDates(true)
+                    .withFixedRate(strike)
+                    .makeSwap();
+            Swaption bumpedSwaption = new Swaption(bumpedSwap, new EuropeanExercise(exerciseDate));
+            PricingEngine bumpedEngine = "NORMAL".equals(normalized.volatilityType())
+                    ? BachelierSwaptionEngine.withVolatility(spreadedHandle, volHandle)
+                    : BlackSwaptionEngine.withVolatility(spreadedHandle, volHandle);
+            bumpedSwaption.setPricingEngine(bumpedEngine);
+            double bumpedNpv = finite(bumpedSwaption.NPV(), "swaption bumped NPV");
+            double ir01 = bumpedNpv - npv;
             // The engine reports impliedVolatility as stdDev / sqrt(T); guard the invariant
             // so a later upstream change cannot silently decouple the two.
             double reconstructedStdDev = interpolatedVolatility * Math.sqrt(timeToExpiry);
@@ -879,7 +902,8 @@ public class SwaptionPricingService {
                     cashFlows,
                     Settlement.Type.Physical.name(),
                     Settlement.Method.PhysicalOTC.name(),
-                    (System.nanoTime() - startNanos) / 1_000_000.0);
+                    (System.nanoTime() - startNanos) / 1_000_000.0,
+                    ir01);
         } catch (IllegalArgumentException ex) {
             throw ex;
         } catch (RuntimeException ex) {
