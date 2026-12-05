@@ -116,6 +116,31 @@ class BondCurveApiIntegrationTest {
         assertThat(ir01).isLessThan(0.0); // long fixed
         assertThat(Math.abs(ir01)).isBetween(10.0, 50_000.0); // 1mm face, not absurd
 
+        // DON-83: 12 key-rate buckets; long fixed → material buckets ≤ 0; soft sum band.
+        JsonNode buckets = response.path("bucketedIr01");
+        assertThat(buckets.isArray()).isTrue();
+        assertThat(buckets.size()).isEqualTo(12);
+        double bucketSum = 0.0;
+        boolean sawMaterialNegative = false;
+        for (JsonNode row : buckets) {
+            double b = row.path("ir01").asDouble();
+            assertThat(b).isFinite();
+            bucketSum += b;
+            // Long fixed: material key-rate risk is non-positive. Tiny near-zero
+            // positives (e.g. short-end accrual noise) are allowed.
+            if (Math.abs(b) > 1.0) {
+                assertThat(b).as("material bucket %s", row.path("tenor").asText())
+                        .isLessThanOrEqualTo(0.0);
+                sawMaterialNegative = true;
+            }
+        }
+        assertThat(sawMaterialNegative).isTrue();
+        double rel = Math.abs(bucketSum - ir01) / Math.max(Math.abs(ir01), 1.0);
+        System.out.println("DON-83 Bond OIS bucket sum vs ir01: sum=" + bucketSum
+                + " ir01=" + ir01 + " rel=" + rel);
+        assertThat(rel).as("sum(bucketedIr01) vs parallel ir01 relative gap=%s sum=%s ir01=%s",
+                rel, bucketSum, ir01).isLessThan(0.25);
+
         JsonNode cashFlows = response.path("cashFlows");
         assertThat(cashFlows.size()).isEqualTo(8); // 7 remaining coupons + redemption
         double pvSum = 0.0;
@@ -147,6 +172,8 @@ class BondCurveApiIntegrationTest {
         assertThat(ir01).isFinite();
         assertThat(ir01).isLessThan(0.0);
         assertThat(Math.abs(ir01)).isBetween(10.0, 50_000.0);
+        // DON-83: FLAT has no pillar structure — buckets omitted.
+        assertThat(response.get("bucketedIr01").isNull()).isTrue();
     }
 
     @Test

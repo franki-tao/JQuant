@@ -1199,6 +1199,40 @@ export const XccyWorkbench: React.FC<XccyWorkbenchProps> = ({
               </p>
             </div>
 
+            {result.usdBucketedIr01.length > 0 && result.eurBucketedIr01.length > 0 && (
+              <div className="panel">
+                <div className="panel-title-row">
+                  <h3>Bucketed IR01 · per 1bp</h3>
+                  <span className="muted">USD SOFR · EUR ESTR key rates</span>
+                </div>
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Tenor</th>
+                        <th className="num">USD IR01</th>
+                        <th className="num">EUR IR01</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {result.usdBucketedIr01.map((usdRow, i) => {
+                        const eurRow = result.eurBucketedIr01[i];
+                        return (
+                          <tr key={usdRow.tenor}>
+                            <td className="mono">{usdRow.tenor}</td>
+                            <td className="num mono emerald">{fmtMoney(usdRow.ir01)}</td>
+                            <td className="num mono accent">
+                              {fmtMoney(eurRow?.ir01 ?? 0)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
             {result.mode === 'MARK_TO_MARKET' &&
               (result.fxResets?.length ?? 0) > 0 && (
                 <XccyFxResetTable

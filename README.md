@@ -33,7 +33,7 @@ flowchart LR
   S --> C["JQuanlib<br/>Java 17 pricing core"]
 ```
 
-The workbench opens at a standalone menu home (`/`). Products are grouped by desk: **Curves** (Yield Curves); **Rates** (Fixed-Rate Bonds, Swaptions, SOFR Cap/Floor); **Credit** (CDS); **Equity** (Equity TRS); **FX** (XCCY with constant-notional or mark-to-market, FX Forward, FX Swap); and **Labs** (Convertibles, Option Engine Lab). The root Maven POM builds JQuanlib and jquant-service only; jquant-web is a separate npm app.
+The workbench opens at a standalone menu home (`/`). Products are grouped by desk: **Curves** (Yield Curves); **Rates** (Fixed-Rate Bonds, Swaptions, SOFR Cap/Floor); **Credit** (CDS); **Equity** (Equity TRS); **FX** (XCCY with constant-notional or mark-to-market, FX Forward, FX Swap); and **Labs** (Convertibles, Option Engine Lab). A Price click returns parallel IR01 / CS01 / FX delta and key-rate (bucketed) IR01 on the rates and XCCY tickets. The root Maven POM builds JQuanlib and jquant-service only; jquant-web is a separate npm app.
 
 ## Quick start
 

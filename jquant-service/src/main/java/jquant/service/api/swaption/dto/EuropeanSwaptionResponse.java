@@ -1,6 +1,7 @@
 package jquant.service.api.swaption.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jquant.service.api.risk.Ir01Bucket;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -58,7 +59,9 @@ public record EuropeanSwaptionResponse(
         String settlementMethod,
         double elapsedMs,
         @Schema(description = "Parallel IR01: NPV(+1bp continuous zero spread) minus base NPV, USD per +1bp")
-        double ir01
+        double ir01,
+        @Schema(description = "Key-rate IR01 buckets (12 tenors) on the USD SOFR curve")
+        List<Ir01Bucket> bucketedIr01
 ) {
     @Schema(description = "Bootstrapped OIS discount/forecast curve provenance and cache status")
     public record DiscountCurveSummary(

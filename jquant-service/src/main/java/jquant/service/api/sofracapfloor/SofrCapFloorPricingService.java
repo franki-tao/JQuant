@@ -16,6 +16,7 @@ import jquant.quotes.SimpleQuote;
 import jquant.service.api.curve.OisCurveCache;
 import jquant.service.api.curve.OisCurveFactory;
 import jquant.service.api.curve.dto.OisBootstrapRequest;
+import jquant.service.api.risk.Ir01Bucket;
 import jquant.service.api.risk.RiskBumpHelpers;
 import jquant.service.api.sofracapfloor.dto.SofrCapFloorPreset;
 import jquant.service.api.sofracapfloor.dto.SofrCapFloorRequest;
@@ -392,40 +393,24 @@ public class SofrCapFloorPricingService {
 
             // DON-82 IR01 on the signed headline NPV. Freeze base strike and vol;
             // do not recompute ATM. Rebuild forecast/discount on +1bp zero spread.
-            YieldTermStructure spreadedCurve =
-                    RiskBumpHelpers.zeroSpreaded(curve, RiskBumpHelpers.BP);
-            OvernightIndex bumpedSofr =
-                    OisCurveFactory.indexOnCurve(USD_INDEX, new Handle<>(spreadedCurve, true));
-            List<CashFlow> bumpedUncapped = new OvernightLeg(schedule, bumpedSofr)
-                    .withNotionals(normalized.notional())
-                    .withPaymentDayCounter(new Actual360(false))
-                    .withPaymentAdjustment(BusinessDayConvention.MODIFIED_FOLLOWING)
-                    .withPaymentCalendar(calendar)
-                    .withPaymentLag(0)
-                    .withGearings(1.0)
-                    .withSpreads(0.0)
-                    .withTelescopicValueDates(false)
-                    .withAveragingMethod(RateAveraging.Compound)
-                    .withCouponPricer(new CompoundingOvernightIndexedCouponPricer())
-                    .build();
-            List<CashFlow> bumpedLeg = new ArrayList<>(bumpedUncapped.size());
-            for (CashFlow cashFlow : bumpedUncapped) {
-                OvernightIndexedCoupon coupon = (OvernightIndexedCoupon) cashFlow;
-                CappedFlooredOvernightIndexedCoupon naked =
-                        new CappedFlooredOvernightIndexedCoupon(
-                                coupon,
-                                cap ? strike.rate() : Double.NaN,
-                                cap ? Double.NaN : strike.rate(),
-                                true,
-                                false);
-                naked.setPricer(blackPricer);
-                bumpedLeg.add(naked);
+            double ir01 = signedNpvOnCurve(
+                    normalized, schedule, calendar, cap, strike.rate(), blackPricer,
+                    RiskBumpHelpers.zeroSpreaded(curve, RiskBumpHelpers.BP)) - signedNpv;
+
+            // DON-83 bucketed IR01 on the same signed headline measure.
+            OvernightIndex calendarIndex = OisCurveFactory.createIndex(
+                    USD_CURRENCY, USD_INDEX).index();
+            Date[] keyDates = RiskBumpHelpers.keyRateDates(
+                    curve, calendarIndex, usd.summary().settlementDays());
+            List<Ir01Bucket> bucketedIr01 = new ArrayList<>(RiskBumpHelpers.KEY_RATE_TENORS.size());
+            for (int i = 0; i < RiskBumpHelpers.KEY_RATE_TENORS.size(); i++) {
+                YieldTermStructure keyCurve = RiskBumpHelpers.zeroSpreadedAtKeyRate(
+                        curve, keyDates, i, RiskBumpHelpers.BP);
+                double bumpedSigned = signedNpvOnCurve(
+                        normalized, schedule, calendar, cap, strike.rate(), blackPricer, keyCurve);
+                bucketedIr01.add(new Ir01Bucket(
+                        RiskBumpHelpers.KEY_RATE_TENORS.get(i), bumpedSigned - signedNpv));
             }
-            double bumpedLegNpv = finite(
-                    CashFlows.npv(bumpedLeg, spreadedCurve), "bumped naked optionlet leg NPV");
-            double bumpedSignedNpv =
-                    "SELL".equals(normalized.side()) ? -bumpedLegNpv : bumpedLegNpv;
-            double ir01 = bumpedSignedNpv - signedNpv;
 
             List<SofrCapFloorResponse.OptionletCashFlowRow> rows =
                     new ArrayList<>(nakedCoupons.size());
@@ -475,13 +460,55 @@ public class SofrCapFloorPricingService {
                     rows,
                     EXPERIMENTAL_DISCLAIMER,
                     (System.nanoTime() - startNanos) / 1_000_000.0,
-                    ir01);
+                    ir01,
+                    bucketedIr01);
         } catch (IllegalArgumentException ex) {
             throw ex;
         } catch (RuntimeException ex) {
             throw new IllegalArgumentException(
                     "SOFR Cap/Floor pricing failed: " + ex.getMessage(), ex);
         }
+    }
+
+    /** Naked optionlet signed NPV on {@code discountCurve}; freeze strike/vol (DON-82/83). */
+    private static double signedNpvOnCurve(
+            Normalized normalized,
+            Schedule schedule,
+            Calendar calendar,
+            boolean cap,
+            double strikeRate,
+            BlackCompoundingOvernightIndexedCouponPricer blackPricer,
+            YieldTermStructure discountCurve) {
+        OvernightIndex bumpedSofr =
+                OisCurveFactory.indexOnCurve(USD_INDEX, new Handle<>(discountCurve, true));
+        List<CashFlow> bumpedUncapped = new OvernightLeg(schedule, bumpedSofr)
+                .withNotionals(normalized.notional())
+                .withPaymentDayCounter(new Actual360(false))
+                .withPaymentAdjustment(BusinessDayConvention.MODIFIED_FOLLOWING)
+                .withPaymentCalendar(calendar)
+                .withPaymentLag(0)
+                .withGearings(1.0)
+                .withSpreads(0.0)
+                .withTelescopicValueDates(false)
+                .withAveragingMethod(RateAveraging.Compound)
+                .withCouponPricer(new CompoundingOvernightIndexedCouponPricer())
+                .build();
+        List<CashFlow> bumpedLeg = new ArrayList<>(bumpedUncapped.size());
+        for (CashFlow cashFlow : bumpedUncapped) {
+            OvernightIndexedCoupon coupon = (OvernightIndexedCoupon) cashFlow;
+            CappedFlooredOvernightIndexedCoupon naked =
+                    new CappedFlooredOvernightIndexedCoupon(
+                            coupon,
+                            cap ? strikeRate : Double.NaN,
+                            cap ? Double.NaN : strikeRate,
+                            true,
+                            false);
+            naked.setPricer(blackPricer);
+            bumpedLeg.add(naked);
+        }
+        double bumpedLegNpv = finite(
+                CashFlows.npv(bumpedLeg, discountCurve), "bumped naked optionlet leg NPV");
+        return "SELL".equals(normalized.side()) ? -bumpedLegNpv : bumpedLegNpv;
     }
 
     private static StrikeChoice chooseStrike(

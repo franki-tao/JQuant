@@ -1,6 +1,7 @@
 package jquant.service.api.bond.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jquant.service.api.risk.Ir01Bucket;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -40,7 +41,9 @@ public record FixedRateBondResponse(
         @Schema(description = "Human-readable description of the quote-bump risk method")
         String dv01Method,
         @Schema(description = "Parallel IR01: settlementValue(+1bp continuous zero spread via ZeroSpreadedTermStructure) minus base settlementValue; distinct from quoteBump central DV01")
-        double ir01
+        double ir01,
+        @Schema(description = "Key-rate IR01 buckets (12 tenors) on the OIS discount curve; null in FLAT mode")
+        List<Ir01Bucket> bucketedIr01
 ) {
     @Schema(description = "Bootstrapped OIS curve provenance and cache status")
     public record DiscountCurveSummary(

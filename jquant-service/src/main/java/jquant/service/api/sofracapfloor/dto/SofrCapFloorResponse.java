@@ -1,6 +1,7 @@
 package jquant.service.api.sofracapfloor.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jquant.service.api.risk.Ir01Bucket;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -36,7 +37,9 @@ public record SofrCapFloorResponse(
         String disclaimer,
         double elapsedMs,
         @Schema(description = "Parallel IR01 on the signed headline NPV: signedNpv(+1bp continuous zero spread) minus base; Sell flips with NPV")
-        double ir01
+        double ir01,
+        @Schema(description = "Key-rate IR01 buckets (12 tenors) on signed NPV")
+        List<Ir01Bucket> bucketedIr01
 ) {
 
     @Schema(description = "Request-local session USD SOFR curve provenance.")

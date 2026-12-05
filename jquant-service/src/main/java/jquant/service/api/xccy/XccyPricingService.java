@@ -18,6 +18,7 @@ import jquant.quotes.SimpleQuote;
 import jquant.service.api.curve.OisCurveCache;
 import jquant.service.api.curve.OisCurveFactory;
 import jquant.service.api.curve.dto.OisBootstrapRequest;
+import jquant.service.api.risk.Ir01Bucket;
 import jquant.service.api.risk.RiskBumpHelpers;
 import jquant.service.api.xccy.dto.XccyPreset;
 import jquant.service.api.xccy.dto.XccyRequest;
@@ -566,6 +567,51 @@ public class XccyPricingService {
                             foreign.summary().overnightIndex()) - npv,
                     "fxDeltaUsd");
 
+            // DON-83 bucketed IR01: USD and EUR key grids, one currency at a time.
+            OvernightIndex usdIndex = OisCurveFactory.createIndex(
+                    domestic.summary().currency(),
+                    domestic.summary().overnightIndex()).index();
+            OvernightIndex eurIndex = OisCurveFactory.createIndex(
+                    foreign.summary().currency(),
+                    foreign.summary().overnightIndex()).index();
+            Date[] usdKeys = RiskBumpHelpers.keyRateDates(
+                    domestic.curve(), usdIndex, domestic.summary().settlementDays());
+            Date[] eurKeys = RiskBumpHelpers.keyRateDates(
+                    foreign.curve(), eurIndex, foreign.summary().settlementDays());
+            List<Ir01Bucket> usdBucketedIr01 =
+                    new ArrayList<>(RiskBumpHelpers.KEY_RATE_TENORS.size());
+            List<Ir01Bucket> eurBucketedIr01 =
+                    new ArrayList<>(RiskBumpHelpers.KEY_RATE_TENORS.size());
+            for (int i = 0; i < RiskBumpHelpers.KEY_RATE_TENORS.size(); i++) {
+                YieldTermStructure usdKey = RiskBumpHelpers.zeroSpreadedAtKeyRate(
+                        domestic.curve(), usdKeys, i, RiskBumpHelpers.BP);
+                double usdBucket = finite(
+                        priceEngineNpv(
+                                normalized, schedule,
+                                new Handle<>(usdKey, true),
+                                foreignHandle,
+                                normalized.fxSpot(),
+                                domestic.summary().overnightIndex(),
+                                foreign.summary().overnightIndex()) - npv,
+                        "usdBucketedIr01[" + RiskBumpHelpers.KEY_RATE_TENORS.get(i) + "]");
+                usdBucketedIr01.add(new Ir01Bucket(
+                        RiskBumpHelpers.KEY_RATE_TENORS.get(i), usdBucket));
+
+                YieldTermStructure eurKey = RiskBumpHelpers.zeroSpreadedAtKeyRate(
+                        foreign.curve(), eurKeys, i, RiskBumpHelpers.BP);
+                double eurBucket = finite(
+                        priceEngineNpv(
+                                normalized, schedule,
+                                domesticHandle,
+                                new Handle<>(eurKey, true),
+                                normalized.fxSpot(),
+                                domestic.summary().overnightIndex(),
+                                foreign.summary().overnightIndex()) - npv,
+                        "eurBucketedIr01[" + RiskBumpHelpers.KEY_RATE_TENORS.get(i) + "]");
+                eurBucketedIr01.add(new Ir01Bucket(
+                        RiskBumpHelpers.KEY_RATE_TENORS.get(i), eurBucket));
+            }
+
             XccyResponse.CurveProvenance domesticProvenance =
                     provenance(domestic, normalized);
             XccyResponse.CurveProvenance foreignProvenance =
@@ -607,7 +653,9 @@ public class XccyPricingService {
                     (System.nanoTime() - startNanos) / 1_000_000.0,
                     usdIr01,
                     eurIr01,
-                    fxDeltaUsd);
+                    fxDeltaUsd,
+                    usdBucketedIr01,
+                    eurBucketedIr01);
         } catch (IllegalArgumentException ex) {
             throw ex;
         } catch (RuntimeException ex) {
