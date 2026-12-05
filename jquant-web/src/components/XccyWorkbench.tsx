@@ -1078,6 +1078,27 @@ export const XccyWorkbench: React.FC<XccyWorkbenchProps> = ({
               </div>
               <div className="risk-strip">
                 <div className="risk-cell hero">
+                  <span className="metric-k">USD IR01 · per 1bp</span>
+                  <span className="metric-v mono emerald">
+                    {fmtMoney(result.usdIr01)}
+                  </span>
+                  <span className="metric-note">+1bp USD SOFR zero · USD</span>
+                </div>
+                <div className="risk-cell hero">
+                  <span className="metric-k">EUR IR01 · per 1bp</span>
+                  <span className="metric-v mono emerald">
+                    {fmtMoney(result.eurIr01)}
+                  </span>
+                  <span className="metric-note">+1bp EUR ESTR zero · USD</span>
+                </div>
+                <div className="risk-cell hero">
+                  <span className="metric-k">FX delta · per 1%</span>
+                  <span className="metric-v mono emerald">
+                    {fmtMoney(result.fxDeltaUsd)}
+                  </span>
+                  <span className="metric-note">spot × 1.01 · USD book NPV</span>
+                </div>
+                <div className="risk-cell">
                   <span className="metric-k">
                     {payLegLabel(result.side)} Leg NPV
                   </span>

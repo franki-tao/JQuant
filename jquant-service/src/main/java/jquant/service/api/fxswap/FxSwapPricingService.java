@@ -10,6 +10,7 @@ import jquant.quotes.SimpleQuote;
 import jquant.service.api.curve.OisCurveCache;
 import jquant.service.api.curve.OisCurveFactory;
 import jquant.service.api.curve.dto.OisBootstrapRequest;
+import jquant.service.api.risk.RiskBumpHelpers;
 import jquant.service.api.fxswap.dto.FxSwapPreset;
 import jquant.service.api.fxswap.dto.FxSwapRequest;
 import jquant.service.api.fxswap.dto.FxSwapResponse;
@@ -379,6 +380,20 @@ public class FxSwapPricingService {
             finite(npvUsd, "FX swap NPV in USD");
             finite(npvEur, "FX swap NPV in EUR");
 
+            // DON-82 FX delta: freeze contracted outrights/notionals; bump spot only.
+            Handle<Quote> bumpedSpotHandle = new Handle<>(
+                    new SimpleQuote(RiskBumpHelpers.bumpedFxSpot(normalized.fxSpot())), true);
+            FxForward bumpedNear = fxForward(
+                    normalized.eurNotional(), nearUsdNotional, nearDate,
+                    paySourceNear, eurHandle, usdHandle, bumpedSpotHandle);
+            FxForward bumpedFar = fxForward(
+                    normalized.eurNotional(), farUsdNotional, farDate,
+                    paySourceFar, eurHandle, usdHandle, bumpedSpotHandle);
+            double bumpedNpvUsd = finite(
+                    bumpedNear.npvTargetCurrency(), "bumped near NPV USD")
+                    + finite(bumpedFar.npvTargetCurrency(), "bumped far NPV USD");
+            double fxDeltaUsd = bumpedNpvUsd - npvUsd;
+
             double contractedNearOutright = finite(
                     nearLeg.forwardRate(), "contracted near outright");
             double contractedFarOutright = finite(
@@ -438,7 +453,8 @@ public class FxSwapPricingService {
                             normalized.farDate()),
                     deliveries,
                     DEMO_DISCLAIMER,
-                    (System.nanoTime() - startNanos) / 1_000_000.0);
+                    (System.nanoTime() - startNanos) / 1_000_000.0,
+                    fxDeltaUsd);
         } catch (IllegalArgumentException ex) {
             throw ex;
         } catch (RuntimeException ex) {

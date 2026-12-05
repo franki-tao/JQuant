@@ -984,6 +984,13 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
                 <span className="muted">{result.engine}</span>
               </div>
               <div className="risk-strip">
+                <div className="risk-cell hero">
+                  <span className="metric-k">FX delta · per 1%</span>
+                  <span className="metric-v mono emerald">
+                    {fmtMoney(result.fxDeltaUsd)}
+                  </span>
+                  <span className="metric-note">spot × 1.01 · USD book NPV</span>
+                </div>
                 <div className="risk-cell">
                   <span className="metric-k">NPV (EUR)</span>
                   <span className="metric-v mono">{fmtMoney(result.npvEur)}</span>

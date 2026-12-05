@@ -856,6 +856,15 @@ export const SofrCapFloorWorkbench: React.FC<SofrCapFloorWorkbenchProps> = ({
                 <span className="muted">{result.engine}</span>
               </div>
               <div className="risk-strip">
+                <div className="risk-cell hero">
+                  <span className="metric-k">IR01 · per 1bp</span>
+                  <span className="metric-v mono emerald">
+                    {fmtMoney(result.ir01)}
+                  </span>
+                  <span className="metric-note">
+                    +1bp continuous zero spread · signed NPV
+                  </span>
+                </div>
                 <div className="risk-cell">
                   <span className="metric-k">Engine</span>
                   <span className="metric-v sofr-capfloor-engine-value">

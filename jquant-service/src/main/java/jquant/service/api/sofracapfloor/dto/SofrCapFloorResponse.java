@@ -34,7 +34,9 @@ public record SofrCapFloorResponse(
         VolatilityProvenance volatility,
         List<OptionletCashFlowRow> cashFlows,
         String disclaimer,
-        double elapsedMs
+        double elapsedMs,
+        @Schema(description = "Parallel IR01 on the signed headline NPV: signedNpv(+1bp continuous zero spread) minus base; Sell flips with NPV")
+        double ir01
 ) {
 
     @Schema(description = "Request-local session USD SOFR curve provenance.")

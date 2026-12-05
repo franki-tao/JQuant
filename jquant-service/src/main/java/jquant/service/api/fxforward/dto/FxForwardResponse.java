@@ -37,7 +37,9 @@ public record FxForwardResponse(
         CurveProvenance eurCurve,
         FxProvenance fx,
         List<DeliveryRow> deliveries,
-        double elapsedMs
+        double elapsedMs,
+        @Schema(description = "FX delta: npvUsd(spot × 1.01) minus base npvUsd, USD per +1% relative spot")
+        double fxDeltaUsd
 ) {
 
     @Schema(description = "OIS curve provenance request-locally rebuilt on the pricing worker.")

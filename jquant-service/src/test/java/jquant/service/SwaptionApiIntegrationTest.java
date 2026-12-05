@@ -111,6 +111,9 @@ class SwaptionApiIntegrationTest {
         assertThat(response.path("underlyingSwapNpv").asDouble()).isFinite();
         assertThat(response.path("annuity").asDouble()).isGreaterThan(0.0);
         assertThat(response.path("vega").asDouble()).isGreaterThan(0.0);
+        double ir01 = response.path("ir01").asDouble();
+        assertThat(ir01).isFinite();
+        assertThat(ir01).isNotEqualTo(0.0);
         assertThat(response.path("atmForward").asDouble()).isBetween(0.005, 0.10);
         assertThat(response.path("timeToExpiry").asDouble()).isCloseTo(5.0, within(0.05));
         assertThat(response.path("swapLength").asDouble()).isCloseTo(10.0, within(0.05));

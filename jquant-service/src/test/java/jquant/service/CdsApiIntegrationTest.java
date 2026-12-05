@@ -118,6 +118,9 @@ class CdsApiIntegrationTest {
         assertThat(response.path("riskyPv01").asDouble()).isFinite();
         assertThat(response.path("cs01").isNull()).isFalse();
         assertThat(response.path("cs01").asDouble()).isFinite();
+        // DON-82 verify-only: magnitude band on the 10mm PAR_SPREADS demo.
+        assertThat(response.path("cs01").asDouble()).isGreaterThan(0.0);
+        assertThat(Math.abs(response.path("cs01").asDouble())).isBetween(10.0, 100_000.0);
         if (!response.path("conventionalSpread").isNull()) {
             assertThat(response.path("conventionalSpread").asDouble()).isFinite().isGreaterThan(0.0);
         }

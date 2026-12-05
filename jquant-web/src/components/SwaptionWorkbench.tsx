@@ -857,6 +857,11 @@ export const SwaptionWorkbench: React.FC<SwaptionWorkbenchProps> = ({ sharedCurv
               </div>
               <div className="risk-strip">
                 <div className="risk-cell hero">
+                  <span className="metric-k">IR01 · per 1bp</span>
+                  <span className="metric-v mono emerald">{fmtMoney(result.ir01)}</span>
+                  <span className="metric-note">+1bp continuous zero spread · USD</span>
+                </div>
+                <div className="risk-cell hero">
                   <span className="metric-k">Vega · analytic</span>
                   <span className="metric-v mono emerald">{fmtMoney(result.vega)}</span>
                   <span className="metric-note">per 1.00 of volatility</span>

@@ -97,6 +97,8 @@ export interface FixedRateBondResponse {
   marketCleanPrice: number | null;
   marketZSpreadBps: number | null;
   dv01Method: string;
+  /** +1bp continuous zero-spread IR01 on settlementValue (distinct from quoteBump). */
+  ir01: number;
 }
 
 export interface VanillaOptionRequest {
@@ -577,6 +579,8 @@ export interface EuropeanSwaptionResponse {
   settlementType: string;
   settlementMethod: string;
   elapsedMs: number;
+  /** +1bp continuous zero-spread IR01 on NPV (USD). */
+  ir01: number;
 }
 
 export interface SwaptionPreset {
@@ -954,6 +958,12 @@ export interface XccyResponse {
   payLegCashFlows: XccyCashFlowRow[];
   receiveLegCashFlows: XccyCashFlowRow[];
   elapsedMs: number;
+  /** USD IR01 per +1bp on USD SOFR (USD). */
+  usdIr01: number;
+  /** EUR IR01 per +1bp on EUR ESTR (USD). */
+  eurIr01: number;
+  /** FX delta per +1% relative spot (USD). */
+  fxDeltaUsd: number;
 }
 
 export interface XccyPreset extends PresetItem<XccyRequest> {
@@ -1050,6 +1060,8 @@ export interface FxForwardResponse {
   fx: FxForwardFxProvenance;
   deliveries: FxForwardDeliveryRow[];
   elapsedMs: number;
+  /** FX delta per +1% relative spot on book NPV (USD). */
+  fxDeltaUsd: number;
 }
 
 export interface FxForwardPreset extends PresetItem<FxForwardRequest> {
@@ -1163,6 +1175,8 @@ export interface FxSwapResponse {
   deliveries: FxSwapDeliveryRow[];
   disclaimer: string;
   elapsedMs: number;
+  /** FX delta per +1% relative spot on book NPV (USD). */
+  fxDeltaUsd: number;
 }
 
 export interface FxSwapPreset extends PresetItem<FxSwapRequest> {
@@ -1267,6 +1281,8 @@ export interface SofrCapFloorResponse {
   cashFlows: SofrCapFloorCashFlowRow[];
   disclaimer: string;
   elapsedMs: number;
+  /** +1bp continuous zero-spread IR01 on signed headline NPV (USD). */
+  ir01: number;
 }
 
 export interface SofrCapFloorPreset extends PresetItem<SofrCapFloorRequest> {

@@ -16,6 +16,7 @@ import jquant.quotes.SimpleQuote;
 import jquant.service.api.curve.OisCurveCache;
 import jquant.service.api.curve.OisCurveFactory;
 import jquant.service.api.curve.dto.OisBootstrapRequest;
+import jquant.service.api.risk.RiskBumpHelpers;
 import jquant.service.api.sofracapfloor.dto.SofrCapFloorPreset;
 import jquant.service.api.sofracapfloor.dto.SofrCapFloorRequest;
 import jquant.service.api.sofracapfloor.dto.SofrCapFloorResponse;
@@ -389,6 +390,43 @@ public class SofrCapFloorPricingService {
             double signedNpv = "SELL".equals(normalized.side()) ? -legNpv : legNpv;
             double premiumBp = signedNpv / normalized.notional() * 10_000.0;
 
+            // DON-82 IR01 on the signed headline NPV. Freeze base strike and vol;
+            // do not recompute ATM. Rebuild forecast/discount on +1bp zero spread.
+            YieldTermStructure spreadedCurve =
+                    RiskBumpHelpers.zeroSpreaded(curve, RiskBumpHelpers.BP);
+            OvernightIndex bumpedSofr =
+                    OisCurveFactory.indexOnCurve(USD_INDEX, new Handle<>(spreadedCurve, true));
+            List<CashFlow> bumpedUncapped = new OvernightLeg(schedule, bumpedSofr)
+                    .withNotionals(normalized.notional())
+                    .withPaymentDayCounter(new Actual360(false))
+                    .withPaymentAdjustment(BusinessDayConvention.MODIFIED_FOLLOWING)
+                    .withPaymentCalendar(calendar)
+                    .withPaymentLag(0)
+                    .withGearings(1.0)
+                    .withSpreads(0.0)
+                    .withTelescopicValueDates(false)
+                    .withAveragingMethod(RateAveraging.Compound)
+                    .withCouponPricer(new CompoundingOvernightIndexedCouponPricer())
+                    .build();
+            List<CashFlow> bumpedLeg = new ArrayList<>(bumpedUncapped.size());
+            for (CashFlow cashFlow : bumpedUncapped) {
+                OvernightIndexedCoupon coupon = (OvernightIndexedCoupon) cashFlow;
+                CappedFlooredOvernightIndexedCoupon naked =
+                        new CappedFlooredOvernightIndexedCoupon(
+                                coupon,
+                                cap ? strike.rate() : Double.NaN,
+                                cap ? Double.NaN : strike.rate(),
+                                true,
+                                false);
+                naked.setPricer(blackPricer);
+                bumpedLeg.add(naked);
+            }
+            double bumpedLegNpv = finite(
+                    CashFlows.npv(bumpedLeg, spreadedCurve), "bumped naked optionlet leg NPV");
+            double bumpedSignedNpv =
+                    "SELL".equals(normalized.side()) ? -bumpedLegNpv : bumpedLegNpv;
+            double ir01 = bumpedSignedNpv - signedNpv;
+
             List<SofrCapFloorResponse.OptionletCashFlowRow> rows =
                     new ArrayList<>(nakedCoupons.size());
             for (int i = 0; i < nakedCoupons.size(); i++) {
@@ -436,7 +474,8 @@ public class SofrCapFloorPricingService {
                                     + "not live market data."),
                     rows,
                     EXPERIMENTAL_DISCLAIMER,
-                    (System.nanoTime() - startNanos) / 1_000_000.0);
+                    (System.nanoTime() - startNanos) / 1_000_000.0,
+                    ir01);
         } catch (IllegalArgumentException ex) {
             throw ex;
         } catch (RuntimeException ex) {

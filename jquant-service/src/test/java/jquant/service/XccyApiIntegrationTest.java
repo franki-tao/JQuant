@@ -132,6 +132,13 @@ class XccyApiIntegrationTest {
         assertThat(payLegNpvUsd).isCloseTo(payLegNpvInCcy * DEMO_FX_SPOT, within(1.0e-6));
         assertThat(receiveLegNpvUsd).isCloseTo(receiveLegNpvInCcy, within(1.0e-6));
 
+        double usdIr01 = response.path("usdIr01").asDouble();
+        double eurIr01 = response.path("eurIr01").asDouble();
+        double fxDeltaUsd = response.path("fxDeltaUsd").asDouble();
+        assertThat(usdIr01).isFinite().isNotEqualTo(0.0);
+        assertThat(eurIr01).isFinite().isNotEqualTo(0.0);
+        assertThat(fxDeltaUsd).isFinite().isNotEqualTo(0.0);
+
         double fairForeignSpread = response.path("fairForeignSpread").asDouble();
         double fairDomesticSpread = response.path("fairDomesticSpread").asDouble();
         assertThat(fairForeignSpread).isFinite();
@@ -319,6 +326,9 @@ class XccyApiIntegrationTest {
         assertThat(response.path("npv").asDouble()).isFinite();
         assertThat(response.path("fairForeignSpread").asDouble()).isFinite();
         assertThat(response.path("fairDomesticSpread").asDouble()).isFinite();
+        assertThat(response.path("usdIr01").asDouble()).isFinite().isNotEqualTo(0.0);
+        assertThat(response.path("eurIr01").asDouble()).isFinite().isNotEqualTo(0.0);
+        assertThat(response.path("fxDeltaUsd").asDouble()).isFinite().isNotEqualTo(0.0);
 
         JsonNode resets = response.path("fxResets");
         assertThat(resets.size()).isEqualTo(20);

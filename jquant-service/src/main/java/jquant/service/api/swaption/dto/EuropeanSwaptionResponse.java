@@ -56,7 +56,9 @@ public record EuropeanSwaptionResponse(
         List<CashFlowRow> cashFlows,
         String settlementType,
         String settlementMethod,
-        double elapsedMs
+        double elapsedMs,
+        @Schema(description = "Parallel IR01: NPV(+1bp continuous zero spread) minus base NPV, USD per +1bp")
+        double ir01
 ) {
     @Schema(description = "Bootstrapped OIS discount/forecast curve provenance and cache status")
     public record DiscountCurveSummary(

@@ -112,6 +112,8 @@ class SofrCapFloorApiIntegrationTest {
         assertThat(npv).isFinite().isGreaterThan(0.0);
         assertThat(premiumBp).isFinite().isGreaterThan(0.0);
         assertThat(premiumBp).isCloseTo(npv / DEMO_NOTIONAL * 10_000.0, within(1.0e-9));
+        double ir01 = response.path("ir01").asDouble();
+        assertThat(ir01).isFinite();
 
         JsonNode curve = response.path("usdCurve");
         assertThat(curve.path("currency").asText()).isEqualTo("USD");

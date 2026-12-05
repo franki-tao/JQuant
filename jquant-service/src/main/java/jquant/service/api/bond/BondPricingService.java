@@ -18,6 +18,7 @@ import jquant.service.api.bond.dto.FixedRateBondResponse;
 import jquant.service.api.curve.OisCurveCache;
 import jquant.service.api.curve.OisCurveFactory;
 import jquant.service.api.curve.dto.OisBootstrapRequest;
+import jquant.service.api.risk.RiskBumpHelpers;
 import jquant.service.common.QuantTypeMapper;
 import jquant.service.execution.QuantExecutionGuard;
 import jquant.termstructures.YieldTermStructure;
@@ -298,6 +299,19 @@ public class BondPricingService {
         double settlementValue = bond.settlementValue();
         double npv = bond.NPV();
 
+        // DON-82 IR01: +1bp continuous zero spread on the same discount curve
+        // used for settlementValue (FLAT or OIS). Dedicated Handle — does not
+        // mutate the RelinkableHandle link used by quoteBump.
+        YieldTermStructure spreadedCurve =
+                RiskBumpHelpers.zeroSpreaded(discountCurve, RiskBumpHelpers.BP);
+        bond.setPricingEngine(new DiscountingBondEngine(new Handle<>(spreadedCurve, true)));
+        double bumpedSettlementValue = bond.settlementValue();
+        bond.setPricingEngine(new DiscountingBondEngine(curveHandle));
+        if (!Double.isFinite(bumpedSettlementValue)) {
+            throw new IllegalArgumentException("IR01 bump produced a non-finite settlement value");
+        }
+        double ir01 = bumpedSettlementValue - settlementValue;
+
         double ytm = BondFunctions.yield(
                 bond,
                 new Bond.Price(cleanPrice, Bond.Price.Type.CLEAN),
@@ -403,7 +417,8 @@ public class BondPricingService {
                 parZSpread * 10_000.0,
                 req.marketCleanPrice(),
                 marketZSpread == null ? null : marketZSpread * 10_000.0,
-                mode == DiscountMode.FLAT ? FLAT_DV01_METHOD : OIS_DV01_METHOD);
+                mode == DiscountMode.FLAT ? FLAT_DV01_METHOD : OIS_DV01_METHOD,
+                ir01);
     }
 
     /**
