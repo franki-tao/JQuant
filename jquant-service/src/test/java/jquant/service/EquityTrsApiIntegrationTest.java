@@ -49,11 +49,12 @@ class EquityTrsApiIntegrationTest {
         mockMvc.perform(get("/api/v1/system/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
-                .andExpect(jsonPath("$.modules.length()").value(9))
+                .andExpect(jsonPath("$.modules.length()").value(10))
                 .andExpect(jsonPath("$.modules[5]").value("swaptions"))
                 .andExpect(jsonPath("$.modules[6]").value("cds"))
                 .andExpect(jsonPath("$.modules[7]").value("equity-trs"))
-                .andExpect(jsonPath("$.modules[8]").value("xccy"));
+                .andExpect(jsonPath("$.modules[8]").value("xccy"))
+                .andExpect(jsonPath("$.modules[9]").value("fx-forward"));
 
         mockMvc.perform(get("/api/v1/equity-trs/presets"))
                 .andExpect(status().isOk())

@@ -941,3 +941,99 @@ export interface XccyPreset extends PresetItem<XccyRequest> {
   foreignCurrency: string;
   foreignOvernightIndex: string;
 }
+
+export type FxForwardSide = 'BUY_EUR' | 'SELL_EUR';
+
+export interface FxForwardRequest {
+  evaluationDate: string;
+  /** Presets omit the USD curve; the workbench attaches the session curve. */
+  usdCurve?: OisBootstrapRequest | null;
+  /** Standalone EUR ESTR demo OIS curve, not a cross-currency implied discount. */
+  eurCurve?: OisBootstrapRequest | null;
+  /** Required strictly positive USD per EUR spot. */
+  fxSpot?: number | null;
+  fxQuoteConvention?: string;
+  /** BUY_EUR = buy EUR / sell USD (default); SELL_EUR = sell EUR / buy USD. */
+  side?: FxForwardSide | string;
+  usdNotional?: number | null;
+  /** Omitted means the service derives it as usdNotional / contractedForward. */
+  eurNotional?: number | null;
+  tenor?: string | null;
+  /** Never sent by the workbench; the service locks spot T+2 + tenor. */
+  valueDate?: string | null;
+  /** Required strictly positive contracted outright in USD per EUR. */
+  contractedForward?: number | null;
+}
+
+export interface FxForwardCurveProvenance {
+  currency: string;
+  overnightIndex: string;
+  interpolation: string;
+  interpolatorTrait: string;
+  evaluationDate: string;
+  referenceDate: string;
+  curveEnd: string;
+  settlementDays: number;
+  curveDayCounter: string;
+  curveReused: boolean;
+}
+
+export interface FxForwardFxProvenance {
+  sourceCurrency: string;
+  targetCurrency: string;
+  quote: string;
+  spot: number;
+  quoteConvention: string;
+  spotDate: string;
+  valueDate: string;
+}
+
+export interface FxForwardDeliveryRow {
+  index: number;
+  currency: string;
+  direction: 'PAY' | 'RECEIVE' | string;
+  notional: number;
+  valueDate: string;
+  discountFactor: number;
+  presentValue: number;
+  presentValueUsd: number;
+}
+
+export interface FxForwardResponse {
+  evaluationDate: string;
+  side: string;
+  sideLabel: string;
+  usdNotional: number;
+  eurNotional: number;
+  spotDate: string;
+  valueDate: string;
+  tenor: string;
+  fxSpot: number;
+  fxQuoteConvention: string;
+  contractedForward: number;
+  fairForward: number;
+  /** (fairForward - fxSpot) * 10,000, signed EURUSD pips. */
+  forwardPoints: number;
+  usdCurrency: string;
+  eurCurrency: string;
+
+  /** Book NPV in USD from the official target-currency value. */
+  npvUsd: number;
+  /** Source-currency NPV in EUR. */
+  npvEur: number;
+  /** Human label from the service: "Discounting". */
+  engine: string;
+
+  usdCurve: FxForwardCurveProvenance;
+  eurCurve: FxForwardCurveProvenance;
+  fx: FxForwardFxProvenance;
+  deliveries: FxForwardDeliveryRow[];
+  elapsedMs: number;
+}
+
+export interface FxForwardPreset extends PresetItem<FxForwardRequest> {
+  usdCurrency: string;
+  usdOvernightIndex: string;
+  eurCurrency: string;
+  eurOvernightIndex: string;
+}

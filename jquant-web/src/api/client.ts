@@ -13,6 +13,9 @@ import type {
   EuropeanSwaptionResponse,
   FixedRateBondRequest,
   FixedRateBondResponse,
+  FxForwardPreset,
+  FxForwardRequest,
+  FxForwardResponse,
   HealthResponse,
   HybridBondPresets,
   OisBootstrapRequest,
@@ -129,6 +132,15 @@ export const api = {
 
   analyzeXccy: (payload: XccyRequest) =>
     requestJson<XccyResponse>('/api/v1/xccy/analyze', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getFxForwardPresets: () =>
+    requestJson<FxForwardPreset[]>('/api/v1/fx-forward/presets'),
+
+  analyzeFxForward: (payload: FxForwardRequest) =>
+    requestJson<FxForwardResponse>('/api/v1/fx-forward/analyze', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
