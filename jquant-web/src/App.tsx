@@ -1,21 +1,16 @@
 import React, { useEffect, useState } from 'react';
+import { Link, Outlet } from 'react-router-dom';
 import { api } from './api/client';
-import type { HealthResponse, OisBootstrapRequest } from './types/api';
-import { BondWorkbench } from './components/BondWorkbench';
-import { CdsWorkbench } from './components/CdsWorkbench';
-import { EquityTrsWorkbench } from './components/EquityTrsWorkbench';
-import { FxForwardWorkbench } from './components/FxForwardWorkbench';
-import { OptionLab } from './components/OptionLab';
-import { SofrCapFloorWorkbench } from './components/SofrCapFloorWorkbench';
-import { SwaptionWorkbench } from './components/SwaptionWorkbench';
-import { YieldCurveWorkbench } from './components/YieldCurveWorkbench';
-import { ConvertibleCallableLab } from './components/ConvertibleCallableLab';
 import { WorkbenchNav } from './components/WorkbenchNav';
-import type { ActiveTab } from './components/WorkbenchNav';
-import { XccyWorkbench } from './components/XccyWorkbench';
+import type { ShellContext } from './nav/shell';
+import type { HealthResponse, OisBootstrapRequest } from './types/api';
 
+/**
+ * App layout shell: brand, grouped menu and the Swagger / JVM cluster stay
+ * mounted across route changes. The session curve and health state therefore
+ * survive navigation and are handed to child routes through the Outlet.
+ */
 export const App: React.FC = () => {
-  const [tab, setTab] = useState<ActiveTab>('curves');
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [offline, setOffline] = useState(false);
   // Last curve definition that actually bootstrapped successfully in the
@@ -38,18 +33,27 @@ export const App: React.FC = () => {
       .catch(() => setOffline(true));
   }, []);
 
+  const shellContext: ShellContext = {
+    bootstrappedCurve,
+    onCurveBootstrapped: handleCurveBootstrapped,
+  };
+
   return (
     <div className="app-shell">
       <header className="topbar">
-        <div className="brand">
+        <Link
+          to="/"
+          className="brand"
+          aria-label="JQuant Workbench — menu home"
+        >
           <div className="brand-mark">JQ</div>
           <div>
             <div className="brand-title">JQuant Workbench</div>
             <div className="brand-sub">Quantitative Pricing &amp; Risk Studio · Powered by JQuanlib</div>
           </div>
-        </div>
+        </Link>
 
-        <WorkbenchNav activeTab={tab} onSelect={setTab} />
+        <WorkbenchNav />
 
         <div className="topbar-right">
           <a
@@ -68,27 +72,7 @@ export const App: React.FC = () => {
       </header>
 
       <main className="main-content">
-        {tab === 'curves' ? (
-          <YieldCurveWorkbench onCurveBootstrapped={handleCurveBootstrapped} />
-        ) : tab === 'convertibles' ? (
-          <ConvertibleCallableLab />
-        ) : tab === 'bonds' ? (
-          <BondWorkbench sharedCurve={bootstrappedCurve} />
-        ) : tab === 'swaptions' ? (
-          <SwaptionWorkbench sharedCurve={bootstrappedCurve} />
-        ) : tab === 'cds' ? (
-          <CdsWorkbench sharedCurve={bootstrappedCurve} />
-        ) : tab === 'equity-trs' ? (
-          <EquityTrsWorkbench sharedCurve={bootstrappedCurve} />
-        ) : tab === 'xccy' ? (
-          <XccyWorkbench sharedCurve={bootstrappedCurve} />
-        ) : tab === 'fx-forward' ? (
-          <FxForwardWorkbench sharedCurve={bootstrappedCurve} />
-        ) : tab === 'sofr-capfloor' ? (
-          <SofrCapFloorWorkbench sharedCurve={bootstrappedCurve} />
-        ) : (
-          <OptionLab />
-        )}
+        <Outlet context={shellContext} />
       </main>
     </div>
   );
