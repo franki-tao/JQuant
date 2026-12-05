@@ -8,6 +8,7 @@ import { OptionLab } from './components/OptionLab';
 import { SwaptionWorkbench } from './components/SwaptionWorkbench';
 import { YieldCurveWorkbench } from './components/YieldCurveWorkbench';
 import { ConvertibleCallableLab } from './components/ConvertibleCallableLab';
+import { XccyWorkbench } from './components/XccyWorkbench';
 
 type ActiveTab =
   | 'curves'
@@ -16,6 +17,7 @@ type ActiveTab =
   | 'swaptions'
   | 'cds'
   | 'equity-trs'
+  | 'xccy'
   | 'options';
 
 export const App: React.FC = () => {
@@ -98,6 +100,13 @@ export const App: React.FC = () => {
           </button>
           <button
             type="button"
+            className={`nav-tab ${tab === 'xccy' ? 'active' : ''}`}
+            onClick={() => setTab('xccy')}
+          >
+            XCCY
+          </button>
+          <button
+            type="button"
             className={`nav-tab ${tab === 'options' ? 'active' : ''}`}
             onClick={() => setTab('options')}
           >
@@ -134,6 +143,8 @@ export const App: React.FC = () => {
           <CdsWorkbench sharedCurve={bootstrappedCurve} />
         ) : tab === 'equity-trs' ? (
           <EquityTrsWorkbench sharedCurve={bootstrappedCurve} />
+        ) : tab === 'xccy' ? (
+          <XccyWorkbench sharedCurve={bootstrappedCurve} />
         ) : (
           <OptionLab />
         )}

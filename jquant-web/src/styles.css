@@ -1290,3 +1290,52 @@ body {
   padding: 5px 8px;
   white-space: nowrap;
 }
+
+/* ------------------------------------------------------------------ */
+/* XCCY tab: ticket grid, EUR ESTR pillars, basis cash flows            */
+/* ------------------------------------------------------------------ */
+
+.workbench-grid.xccy-grid {
+  grid-template-columns: 380px 1fr;
+}
+
+@media (max-width: 1024px) {
+  .workbench-grid.xccy-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.xccy-side button {
+  font-size: 10.5px;
+  line-height: 1.25;
+  padding: 7px 6px;
+}
+
+.xccy-pillar-wrap {
+  max-height: 270px;
+}
+
+.xccy-analytics {
+  margin-top: 10px;
+}
+
+.xccy-side-value {
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+
+.xccy-notional-pair {
+  font-size: 10.5px;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.xccy-cashflow-table {
+  font-size: 11.5px;
+}
+
+.xccy-cashflow-table th,
+.xccy-cashflow-table td {
+  padding: 5px 8px;
+  white-space: nowrap;
+}
