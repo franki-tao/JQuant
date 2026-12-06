@@ -1394,3 +1394,86 @@ export interface NdfPreset extends PresetItem<NdfRequest> {
   usdCurrency: string;
   usdOvernightIndex: string;
 }
+
+export type OisCurrency = 'USD' | 'EUR';
+export type OisSide = 'PAY_FIXED' | 'RECEIVE_FIXED';
+
+/**
+ * Session-curve overnight-indexed swap ticket. The workbench attaches the
+ * matching USD SOFR or EUR ESTR session and never copies curve pillars from
+ * the preset.
+ */
+export interface OisRequest {
+  evaluationDate: string;
+  /** Preset embeds a demo curve for API/Swagger; workbench replaces with session. */
+  curve?: OisBootstrapRequest | null;
+  currency: OisCurrency | string;
+  side?: OisSide | string;
+  notional?: number | null;
+  tenor?: string | null;
+  fixedRate?: number | null;
+  solvePar?: boolean | null;
+}
+
+export interface OisCurveProvenance {
+  currency: string;
+  overnightIndex: string;
+  interpolation: string;
+  interpolatorTrait: string;
+  evaluationDate: string;
+  referenceDate: string;
+  curveEnd: string;
+  settlementDays: number;
+  curveDayCounter: string;
+  curveReused: boolean;
+}
+
+export interface OisCashFlowRow {
+  index: number;
+  paymentDate: string;
+  accrualStart: string | null;
+  accrualEnd: string | null;
+  type: string;
+  rate: number | null;
+  amount: number;
+  discountFactor: number;
+  presentValue: number;
+}
+
+export interface OisResponse {
+  evaluationDate: string;
+  currency: string;
+  overnightIndex: string;
+  side: string;
+  sideLabel: string;
+  notional: number;
+  tenor: string;
+  startDate: string;
+  maturityDate: string;
+  fixedRate: number;
+  fairRate: number;
+  npv: number;
+  fixedLegNpv: number;
+  floatingLegNpv: number;
+  /** Exact engine label: "Discounting". */
+  engine: string;
+  curve: OisCurveProvenance;
+  fixedFrequency: string;
+  floatingFrequency: string;
+  fixedDayCounter: string;
+  calendar: string;
+  businessDayConvention: string;
+  cashFlows: OisCashFlowRow[];
+  disclaimer: string;
+  elapsedMs: number;
+  /** Parallel IR01 per +1bp continuous zero spread with frozen fixed rate. */
+  ir01: number;
+  /** Key-rate IR01 buckets (12 tenors). */
+  bucketedIr01: Ir01Bucket[] | null;
+}
+
+export interface OisPreset extends PresetItem<OisRequest> {
+  currency: string;
+  overnightIndex: string;
+}
+

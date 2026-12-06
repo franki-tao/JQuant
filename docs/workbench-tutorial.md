@@ -16,7 +16,7 @@ The browser opens at the menu home (`/`). From there, or from the grouped header
 
 ## Menu home & navigation
 
-The menu home at `/` is a pricing-studio directory, not another tab row. Twelve workbenches are grouped by desk: **Curves** (Yield Curves); **Rates** (Fixed-Rate Bonds, Swaptions, SOFR Cap/Floor); **Credit** (CDS); **Equity** (Equity TRS); **FX** (XCCY, FX Forward, FX Swap, NDF); and **Labs** (Convertibles, Option Engine Lab). A click opens that product's route — for example `/fx/xccy` or `/fx/ndf`. The JQ brand in the header returns home. The grouped header nav switches pages without dropping the session curves. Yield Curves publishes two slots — **USD SOFR** and **EUR ESTR** — and both stay attached when you move between desks. XCCY, FX Forward, and FX Swap require both sessions, with matching as-of dates. The NDF ticket binds the USD SOFR slot only; EUR is not required. The Rates, Credit, and Equity tickets also bind the USD SOFR slot only.
+The menu home at `/` is a pricing-studio directory, not another tab row. Thirteen workbenches are grouped by desk: **Curves** (Yield Curves); **Rates** (Fixed-Rate Bonds, OIS, Swaptions, SOFR Cap/Floor); **Credit** (CDS); **Equity** (Equity TRS); **FX** (XCCY, FX Forward, FX Swap, NDF); and **Labs** (Convertibles, Option Engine Lab). A click opens that product's route — for example `/fx/xccy` or `/fx/ndf`. The JQ brand in the header returns home. The grouped header nav switches pages without dropping the session curves. Yield Curves publishes two slots — **USD SOFR** and **EUR ESTR** — and both stay attached when you move between desks. XCCY, FX Forward, and FX Swap require both sessions, with matching as-of dates. The NDF ticket binds the USD SOFR slot only; EUR is not required. The OIS ticket binds only the selected currency's session (USD SOFR or EUR ESTR); it does not require both. The other Rates tickets, plus Credit and Equity, bind the USD SOFR slot only.
 
 ![Menu home at /, with the six desks and the FX panel showing XCCY, FX Forward, FX Swap, and NDF](assets/workbench-tutorial/16-home-fx-desk-panel.png)
 
@@ -165,6 +165,43 @@ Each row is the settlement-value change from a triangular continuous-zero bump a
 ![Bond OIS risk strip and twelve-row bucketed IR01 table](assets/workbench-tutorial/13-bond-ois-bucketed-ir01.png)
 
 *OIS-mode Fixed-Rate Bond after Price & Analyze: IR01 · per 1bp and DV01 · central ±1bp in the risk strip, with the Bucketed IR01 · per 1bp table (12 tenors) below.*
+
+
+## Rates desk & OIS
+
+The Rates desk order is **Fixed-Rate Bonds**, **OIS**, **Swaptions**, then **SOFR Cap/Floor**. OIS is the linear overnight-indexed swap underlying those options tickets. Open it at `/rates/ois`.
+
+![Menu home Rates panel listing Fixed-Rate Bonds, OIS, Swaptions, and SOFR Cap/Floor among thirteen workbenches](assets/workbench-tutorial/19-home-rates-panel-ois.png)
+
+*Menu home (`/`) with the Rates panel. OIS is the second Rates product. The subtitle names thirteen workbenches; demo rates on every Rates ticket are illustrative, not live market data.*
+
+With no matching session attached, Price & Analyze stays muted (slate) and the ticket shows a session-required banner. A USD ticket needs the USD SOFR session; an EUR ticket needs EUR ESTR. Only the selected currency's session is required — unlike XCCY / FX Forward / FX Swap, which need both.
+
+![OIS ticket with no session: session-required banner and muted Price & Analyze button](assets/workbench-tutorial/20-ois-no-session-curve.png)
+
+*OIS at `/rates/ois` with no bootstrapped session for the selected currency. Pricing is disabled until that currency's Yield Curves bootstrap is attached.*
+
+After bootstrapping the **USD SOFR** session (as-of 2026-12-01) and clicking **Price & Analyze OIS** on the default demo ticket (Pay fixed, 5Y, explicit 3.00% coupon, notional 10,000,000):
+
+![OIS results after the USD SOFR session is attached: NPV, fair/par rate, IR01, engine Discounting](assets/workbench-tutorial/21-ois-results-heroes.png)
+
+*USD SOFR 5Y OIS, session as-of 2026-12-01, Pay fixed at 3.00%. Engine: Discounting. In this shot the elapsed time is 6.1 ms. Start / maturity 2026-12-03 / 2031-12-03. Demo fixed rates and curve pillars are illustrative, not live market data.*
+
+Key results (from the shot above):
+
+| Metric | Value |
+| --- | --- |
+| NPV | 251,206.37 |
+| Fair / par rate | 3.5500% |
+| Fixed rate | 3.0000% |
+| Fixed leg NPV | −1,370,216.55 |
+| Overnight leg NPV | 1,621,422.91 |
+| Engine | Discounting |
+| Elapsed | 6.1 ms |
+| IR01 · per 1bp | 4,590.93 |
+| Start / maturity | 2026-12-03 / 2031-12-03 |
+
+**IR01 · per 1bp** is the change in NPV after a request-local continuous +1bp zero spread on the session curve, with the fixed coupon held at the priced rate. **Bucketed IR01 · per 1bp** uses the same twelve tenors as the bond OIS table (`1M` … `30Y`); the 5Y bucket is about 4,362.82 on this demo. An EUR ESTR 10Y solve-par ticket prices near zero NPV on the EUR session alone.
 
 ## European Swaptions
 

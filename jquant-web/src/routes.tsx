@@ -7,6 +7,7 @@ import { EquityTrsWorkbench } from './components/EquityTrsWorkbench';
 import { FxForwardWorkbench } from './components/FxForwardWorkbench';
 import { FxSwapWorkbench } from './components/FxSwapWorkbench';
 import { NdfWorkbench } from './components/NdfWorkbench';
+import { OisWorkbench } from './components/OisWorkbench';
 import { OptionLab } from './components/OptionLab';
 import { SofrCapFloorWorkbench } from './components/SofrCapFloorWorkbench';
 import { SwaptionWorkbench } from './components/SwaptionWorkbench';
@@ -90,6 +91,16 @@ const NdfRoute: React.FC = () => {
   return <NdfWorkbench sharedUsdCurve={bootstrappedUsdCurve} />;
 };
 
+const OisRoute: React.FC = () => {
+  const { bootstrappedUsdCurve, bootstrappedEurCurve } = useShellContext();
+  return (
+    <OisWorkbench
+      sharedUsdCurve={bootstrappedUsdCurve}
+      sharedEurCurve={bootstrappedEurCurve}
+    />
+  );
+};
+
 const ConvertiblesRoute: React.FC = () => <ConvertibleCallableLab />;
 
 const OptionsRoute: React.FC = () => <OptionLab />;
@@ -100,6 +111,7 @@ export const ROUTE_ELEMENTS: Record<ActiveTab, React.ReactElement> = {
   bonds: <BondsRoute />,
   swaptions: <SwaptionsRoute />,
   'sofr-capfloor': <SofrCapFloorRoute />,
+  ois: <OisRoute />,
   cds: <CdsRoute />,
   'equity-trs': <EquityTrsRoute />,
   xccy: <XccyRoute />,
