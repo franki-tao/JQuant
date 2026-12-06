@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { BondWorkbench } from './components/BondWorkbench';
+import { FrnWorkbench } from './components/FrnWorkbench';
 import { CdsWorkbench } from './components/CdsWorkbench';
 import { ConvertibleCallableLab } from './components/ConvertibleCallableLab';
 import { EquityTrsWorkbench } from './components/EquityTrsWorkbench';
@@ -34,6 +35,12 @@ const YieldCurvesRoute: React.FC = () => {
 const BondsRoute: React.FC = () => {
   const { bootstrappedUsdCurve } = useShellContext();
   return <BondWorkbench sharedCurve={bootstrappedUsdCurve} />;
+};
+
+
+const FrnRoute: React.FC = () => {
+  const { bootstrappedUsdCurve } = useShellContext();
+  return <FrnWorkbench sharedCurve={bootstrappedUsdCurve} />;
 };
 
 const SwaptionsRoute: React.FC = () => {
@@ -109,6 +116,7 @@ const OptionsRoute: React.FC = () => <OptionLab />;
 export const ROUTE_ELEMENTS: Record<ActiveTab, React.ReactElement> = {
   curves: <YieldCurvesRoute />,
   bonds: <BondsRoute />,
+  frn: <FrnRoute />,
   swaptions: <SwaptionsRoute />,
   'sofr-capfloor': <SofrCapFloorRoute />,
   ois: <OisRoute />,

@@ -8,6 +8,7 @@ export type ActiveTab =
   | 'curves'
   | 'convertibles'
   | 'bonds'
+  | 'frn'
   | 'swaptions'
   | 'cds'
   | 'equity-trs'
@@ -56,6 +57,12 @@ export const NAV_GROUPS: NavGroup[] = [
         label: 'Fixed-Rate Bonds',
         path: '/rates/bonds',
         description: 'SOFR-discounted fixed-rate bonds',
+      },
+      {
+        tab: 'frn',
+        label: 'FRN',
+        path: '/rates/frn',
+        description: 'USD SOFR compounded floating-rate note',
       },
       {
         tab: 'ois',

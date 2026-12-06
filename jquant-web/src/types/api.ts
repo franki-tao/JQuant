@@ -1477,3 +1477,89 @@ export interface OisPreset extends PresetItem<OisRequest> {
   overnightIndex: string;
 }
 
+/**
+ * Session-curve USD SOFR compounded FRN ticket. The workbench attaches the
+ * USD SOFR session and never copies curve pillars from the preset.
+ */
+export interface FrnRequest {
+  evaluationDate: string;
+  /** Preset embeds a demo curve for API/Swagger; workbench replaces with session. */
+  curve?: OisBootstrapRequest | null;
+  issueDate?: string | null;
+  maturityDate?: string | null;
+  tenor?: string | null;
+  faceAmount?: number | null;
+  spread?: number | null;
+  solveFairSpread?: boolean | null;
+  settlementDays?: number | null;
+}
+
+export interface FrnCurveProvenance {
+  currency: string;
+  overnightIndex: string;
+  interpolation: string;
+  interpolatorTrait: string;
+  evaluationDate: string;
+  referenceDate: string;
+  curveEnd: string;
+  settlementDays: number;
+  curveDayCounter: string;
+  curveReused: boolean;
+}
+
+export interface FrnCashFlowRow {
+  index: number;
+  paymentDate: string;
+  accrualStart: string | null;
+  accrualEnd: string | null;
+  type: string;
+  rate: number | null;
+  amount: number;
+  discountFactor: number;
+  presentValue: number;
+}
+
+export interface FrnResponse {
+  evaluationDate: string;
+  currency: string;
+  overnightIndex: string;
+  issueDate: string;
+  maturityDate: string;
+  tenor: string;
+  faceAmount: number;
+  /** Applied coupon spread / margin (decimal). */
+  spread: number;
+  /** Fair spread that makes dirty settlement ≈ face. */
+  fairSpread: number;
+  /** Dirty settlement value in currency units (money NPV). */
+  npv: number;
+  cleanPrice: number;
+  dirtyPrice: number;
+  accruedAmount: number;
+  /** Exact engine label: "Discounting". */
+  engine: string;
+  paymentFrequency: string;
+  dayCounter: string;
+  calendar: string;
+  businessDayConvention: string;
+  paymentLag: number;
+  lookbackDays: number;
+  lockoutDays: number;
+  observationShift: boolean;
+  averagingMethod: string;
+  telescopicValueDates: boolean;
+  curve: FrnCurveProvenance;
+  cashFlows: FrnCashFlowRow[];
+  disclaimer: string;
+  elapsedMs: number;
+  /** Parallel IR01 per +1bp continuous zero spread with frozen spread. */
+  ir01: number;
+  /** Key-rate IR01 buckets (12 tenors). */
+  bucketedIr01: Ir01Bucket[] | null;
+}
+
+export interface FrnPreset extends PresetItem<FrnRequest> {
+  currency: string;
+  overnightIndex: string;
+}
+
