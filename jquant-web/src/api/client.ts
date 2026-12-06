@@ -20,6 +20,9 @@ import type {
   FxSwapRequest,
   FxSwapResponse,
   HealthResponse,
+  NdfPreset,
+  NdfRequest,
+  NdfResponse,
   HybridBondPresets,
   OisBootstrapRequest,
   OisBootstrapResponse,
@@ -156,6 +159,15 @@ export const api = {
 
   analyzeFxSwap: (payload: FxSwapRequest) =>
     requestJson<FxSwapResponse>('/api/v1/fx-swap/analyze', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getNdfPresets: () =>
+    requestJson<NdfPreset[]>('/api/v1/fx-ndf/presets'),
+
+  analyzeNdf: (payload: NdfRequest) =>
+    requestJson<NdfResponse>('/api/v1/fx-ndf/analyze', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

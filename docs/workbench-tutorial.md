@@ -16,15 +16,15 @@ The browser opens at the menu home (`/`). From there, or from the grouped header
 
 ## Menu home & navigation
 
-The menu home at `/` is a pricing-studio directory, not another tab row. Eleven workbenches are grouped by desk: **Curves** (Yield Curves); **Rates** (Fixed-Rate Bonds, Swaptions, SOFR Cap/Floor); **Credit** (CDS); **Equity** (Equity TRS); **FX** (XCCY, FX Forward, FX Swap); and **Labs** (Convertibles, Option Engine Lab). A click opens that product's route — for example `/fx/xccy` or `/fx/fx-swap`. The JQ brand in the header returns home. The grouped header nav switches pages without dropping the session curves. Yield Curves publishes two slots — **USD SOFR** and **EUR ESTR** — and both stay attached when you move between desks. The FX tickets (XCCY, FX Forward, FX Swap) require both sessions, with matching as-of dates. The Rates, Credit, and Equity tickets bind the USD SOFR slot only.
+The menu home at `/` is a pricing-studio directory, not another tab row. Twelve workbenches are grouped by desk: **Curves** (Yield Curves); **Rates** (Fixed-Rate Bonds, Swaptions, SOFR Cap/Floor); **Credit** (CDS); **Equity** (Equity TRS); **FX** (XCCY, FX Forward, FX Swap, NDF); and **Labs** (Convertibles, Option Engine Lab). A click opens that product's route — for example `/fx/xccy` or `/fx/ndf`. The JQ brand in the header returns home. The grouped header nav switches pages without dropping the session curves. Yield Curves publishes two slots — **USD SOFR** and **EUR ESTR** — and both stay attached when you move between desks. XCCY, FX Forward, and FX Swap require both sessions, with matching as-of dates. The NDF ticket binds the USD SOFR slot only; EUR is not required. The Rates, Credit, and Equity tickets also bind the USD SOFR slot only.
 
-![Menu home at /, with the six desks and the FX panel showing XCCY, FX Forward, and FX Swap](assets/workbench-tutorial/07-home-fx-desk-panel.png)
+![Menu home at /, with the six desks and the FX panel showing XCCY, FX Forward, FX Swap, and NDF](assets/workbench-tutorial/16-home-fx-desk-panel.png)
 
-*Menu home (`/`). The FX desk lists constant-notional or mark-to-market USD/EUR overnight basis (XCCY), the spot-starting FX Forward, and the near+far FX Swap. The subtitle now names both USD SOFR and EUR ESTR session curves; when a slot is attached, a matching chip appears in the home header.*
+*Menu home (`/`). The FX desk lists constant-notional or mark-to-market USD/EUR overnight basis (XCCY), the spot-starting FX Forward, the near+far FX Swap, and the cash-settled USD/CNY NDF. The subtitle names both USD SOFR and EUR ESTR session curves; when a slot is attached, a matching chip appears in the home header.*
 
-![FX header dropdown on the menu home, listing XCCY, FX Forward, and FX Swap](assets/workbench-tutorial/07b-fx-header-dropdown.png)
+![FX header dropdown on the menu home, listing XCCY, FX Forward, FX Swap, and NDF](assets/workbench-tutorial/16b-fx-header-dropdown.png)
 
-*The FX header menu, here opened on the menu home. It lists XCCY, FX Forward, and FX Swap, and reaches `/fx/xccy`, `/fx/fx-forward`, and `/fx/fx-swap`.*
+*The FX header menu, here opened on the menu home. It lists XCCY, FX Forward, FX Swap, and NDF, and reaches `/fx/xccy`, `/fx/fx-forward`, `/fx/fx-swap`, and `/fx/ndf`.*
 
 ## 1. Yield Curves
 
@@ -364,3 +364,35 @@ Key results (from the shot above):
 | Engine | Discounting × 2 |
 
 The same Price click also returns **FX delta · per 1%** (USD NPV change from a +1% relative spot bump, contracted near/far held). FX Swap does not expose IR01 or a bucketed IR01 table.
+
+## 9. NDF
+
+Open **FX · NDF** (`/fx/ndf`). The ticket is a cash-settled USD/CNY non-deliverable forward: it is marked to a quoted NDF outright and discounted on the **USD SOFR session only**. There is no EUR session requirement and no CNY discount curve. Quotation is **CNY per USD** — the opposite convention of the USD/EUR tickets. Settlement is USD cash. Spot, contracted NDF, and market NDF are required outrights; points are display-only at a pip scale of × 10,000.
+
+Bootstrap USD SOFR on Yield Curves before Price. A missing EUR session does not block pricing. Until the USD SOFR session is attached, Price & Analyze stays disabled and is a muted slate button (not a live teal CTA). The banners point back to Yield Curves. There is no silent flat-discount fallback. Presets load spot, contracted, market, notional, and tenor; they do not copy USD curve pillars. Demo FX and NDF levels are illustrative, not a CFETS or other live fix. China holiday tables in the library currently end in 2025, so 2026–2027 variable holidays (including Spring Festival) may be incomplete; weekends and the calendar’s rule-based holidays still apply.
+
+![NDF ticket with no USD SOFR session: session-required banner and muted Price & Analyze button](assets/workbench-tutorial/17-ndf-no-session-curve.png)
+
+*NDF at `/fx/ndf` with no bootstrapped USD SOFR session. Pricing is disabled until USD SOFR is attached; EUR is not required.*
+
+After bootstrapping the USD SOFR session (as-of 2026-12-01) and clicking **Price & Analyze NDF** on the demo ticket (10,000,000 USD, spot 7.2500, contracted 7.2500, market 7.2600, 3M, Buy USD / sell CNY):
+
+![NDF results after the USD SOFR session is attached: NPV, contracted versus market NDF, FX delta, and USD IR01](assets/workbench-tutorial/18-ndf-results-heroes.png)
+
+*USD/CNY 3M NDF, session as-of 2026-12-01. Engine: Cash Settlement. In this shot the elapsed time is 3.0 ms. Spot / fixing / value dates 2026-12-03 / 2027-03-01 / 2027-03-03.*
+
+Key results (from the shot above):
+
+| Metric | Value |
+| --- | --- |
+| NPV (USD) | 13,626.02 |
+| Contracted NDF | 7.2500 |
+| Market NDF | 7.2600 |
+| Market points | +100.0 |
+| Engine | Cash Settlement |
+| Elapsed | 3.0 ms |
+| FX delta · per 1% | 97,810.55 |
+| IR01 · per 1bp | -0.34 |
+| Spot / fixing / value | 2026-12-03 / 2027-03-01 / 2027-03-03 |
+
+The FX delta is the USD NPV change from a +1% relative bump of the **market NDF** mark (contracted rate held). The IR01 is a single parallel +1 bp USD discounting bump; there is no bucketed IR01 table on this ticket.
