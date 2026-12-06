@@ -441,19 +441,19 @@ The same Price click also returns **FX delta · per 1%** (USD NPV change from a 
 
 ## 9. NDF
 
-Open **FX · NDF** (`/fx/ndf`). The ticket is a cash-settled USD/CNY non-deliverable forward: it is marked to a quoted NDF outright and discounted on the **USD SOFR session only**. There is no EUR session requirement and no CNY discount curve. Quotation is **CNY per USD** — the opposite convention of the USD/EUR tickets. Settlement is USD cash. Spot, contracted NDF, and market NDF are required outrights; points are display-only at a pip scale of × 10,000.
+Open **FX · NDF** (`/fx/ndf`). The ticket prices a cash-settled USD non-deliverable forward for **USD/CNY**, **USD/KRW**, **USD/TWD**, or **USD/BRL** on the same page. It is marked to a quoted NDF outright and discounted on the **USD SOFR session only**. There is no EUR session requirement and no local-currency discount curve. USD/CNY is the default. Settlement is USD cash. Spot, contracted NDF, and market NDF are required outrights in quote currency per USD; points are display-only at the pair's pip scale (CNY and BRL × 10,000, TWD × 1,000, KRW × 100).
 
-Bootstrap USD SOFR on Yield Curves before Price. A missing EUR session does not block pricing. Until the USD SOFR session is attached, Price & Analyze stays disabled and is a muted slate button (not a live teal CTA). The banners point back to Yield Curves. There is no silent flat-discount fallback. Presets load spot, contracted, market, notional, and tenor; they do not copy USD curve pillars. Demo FX and NDF levels are illustrative, not a CFETS or other live fix. China holiday tables in the library currently end in 2025, so 2026–2027 variable holidays (including Spring Festival) may be incomplete; weekends and the calendar’s rule-based holidays still apply.
+Bootstrap USD SOFR on Yield Curves before Price. A missing EUR session does not block pricing. Until the USD SOFR session is attached, Price & Analyze stays disabled and is a muted slate button (not a live teal CTA). The banners point back to Yield Curves. There is no silent flat-discount fallback. The pair selector, and each pair's preset, load that pair's illustrative spot, contracted, and market marks, plus notional and tenor; they keep your side and do not copy USD curve pillars. Demo FX and NDF levels are illustrative, not a CFETS, KFTC, TAIFX, PTAX, or other live fix. China SSE/IB holiday tables in the library currently end in 2025, so 2026–2027 variable holidays (including Spring Festival) may be incomplete; Taiwan TSEC variable-holiday tables end in 2026, so 2027 lunar festivals may be incomplete. Weekends and each calendar's rule-based holidays still apply. Dates roll on a joint US SOFR + local calendar (T+2 spot, value = spot + tenor Modified Following, fixing = value minus two business days). That is a simplification versus the EMTA split of a valuation-city calendar from a New York-only settlement calendar.
 
 ![NDF ticket with no USD SOFR session: session-required banner and muted Price & Analyze button](assets/workbench-tutorial/17-ndf-no-session-curve.png)
 
-*NDF at `/fx/ndf` with no bootstrapped USD SOFR session. Pricing is disabled until USD SOFR is attached; EUR is not required.*
+*NDF at `/fx/ndf` as it looked when the USD/CNY ticket was added, with no bootstrapped USD SOFR session. The current multi-pair ticket is shown in figures 28 and 29. Pricing is disabled until USD SOFR is attached; EUR is not required.*
 
-After bootstrapping the USD SOFR session (as-of 2026-12-01) and clicking **Price & Analyze NDF** on the demo ticket (10,000,000 USD, spot 7.2500, contracted 7.2500, market 7.2600, 3M, Buy USD / sell CNY):
+After bootstrapping the USD SOFR session (as-of 2026-12-01) and clicking **Price & Analyze NDF** on the USD/CNY demo ticket (10,000,000 USD, spot 7.2500, contracted 7.2500, market 7.2600, 3M, Buy USD / sell CNY):
 
 ![NDF results after the USD SOFR session is attached: NPV, contracted versus market NDF, FX delta, and USD IR01](assets/workbench-tutorial/18-ndf-results-heroes.png)
 
-*USD/CNY 3M NDF, session as-of 2026-12-01. Engine: Cash Settlement. In this shot the elapsed time is 3.0 ms. Spot / fixing / value dates 2026-12-03 / 2027-03-01 / 2027-03-03.*
+*USD/CNY 3M NDF as it looked when the ticket was added, session as-of 2026-12-01. Engine: Cash Settlement. In this shot the elapsed time is 3.0 ms. Spot / fixing / value dates 2026-12-03 / 2027-03-01 / 2027-03-03. The current ticket, with a pair selector, is shown in figures 28 and 29.*
 
 Key results (from the shot above):
 
@@ -470,6 +470,37 @@ Key results (from the shot above):
 | Spot / fixing / value | 2026-12-03 / 2027-03-01 / 2027-03-03 |
 
 The FX delta is the USD NPV change from a +1% relative bump of the **market NDF** mark (contracted rate held). The IR01 is a single parallel +1 bp USD discounting bump; there is no bucketed IR01 table on this ticket.
+
+The same ticket also prices USD/KRW, USD/TWD, and USD/BRL. Changing the pair, or applying that pair's preset, loads the illustrative marks below, clears the previous result, and keeps your side. The locked USD/CNY demo fields do not change.
+
+| Pair | Quote | Pip scale | Illustrative spot / contracted / market |
+| --- | --- | --- | --- |
+| USD/CNY | CNY per USD | × 10,000 | 7.2500 / 7.2500 / 7.2600 |
+| USD/KRW | KRW per USD | × 100 | 1350.00 / 1350.00 / 1351.00 |
+| USD/TWD | TWD per USD | × 1,000 | 32.000 / 32.000 / 32.100 |
+| USD/BRL | BRL per USD | × 10,000 | 5.2500 / 5.2500 / 5.2600 |
+
+![NDF ticket with a pair selector and one demo preset per pair](assets/workbench-tutorial/28-ndf-pair-selector.png)
+
+*NDF at `/fx/ndf` with the pair selector and four demo presets. USD/CNY remains first. Demo marks are illustrative, not live fixes.*
+
+On the USD/KRW 3M demo (10,000,000 USD, spot 1350.00, contracted 1350.00, market 1351.00, Buy USD / sell KRW), after Price:
+
+![USD/KRW NDF results: NPV, market points at a × 100 pip scale, and a 2027-02-26 fixing date](assets/workbench-tutorial/29-ndf-krw-results-heroes.png)
+
+*USD/KRW 3M NDF, session as-of 2026-12-01. Engine: Cash Settlement. In this shot the elapsed time is 2.6 ms. Spot / fixing / value dates 2026-12-03 / 2027-02-26 / 2027-03-03. The fixing is two business days before value on the joint US SOFR + South-Korean settlement calendar; 1 March 2027 is a Korean holiday, so the fixing rolls to 26 February. The USD discount factor to 2027-03-03 is the same as on the USD/CNY ticket.*
+
+| Metric | Value |
+| --- | --- |
+| NPV (USD) | 7,322.35 |
+| Contracted / Market NDF | 1350.00 / 1351.00 |
+| Market points | +100.0 |
+| Pip scale | × 100 |
+| Engine | Cash Settlement |
+| Elapsed | 2.6 ms |
+| Spot / fixing / value | 2026-12-03 / 2027-02-26 / 2027-03-03 |
+
+The USD/TWD 3M demo (spot 32.000, market 32.100) uses the same 2027-02-26 fixing and carries the 2026 table caveat; its demo NPV is 30,817.73. The USD/BRL 3M demo (spot 5.2500, market 5.2600) keeps the 2027-03-01 / 2027-03-03 dates; its demo NPV is 18,807.02. All four demos use a 100-pip illustrative gap.
 
 ## 10. FX Option
 

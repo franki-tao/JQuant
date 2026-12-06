@@ -5,9 +5,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 import java.util.List;
 
-@Schema(description = "USD/CNY non-deliverable forward pricing result. Settlement is cash in USD; "
-        + "spot and NDF marks are CNY per USD. Engine label is exactly \"Cash Settlement\". "
-        + "China holiday tables in the library currently end in 2025.")
+@Schema(description = "Cash-settled USD NDF pricing result. Settlement is cash in USD; spot "
+        + "and NDF marks are quote currency per USD for the selected pair. Engine label is "
+        + "exactly \"Cash Settlement\". Per-pair holiday caveats may apply.")
 public record NdfResponse(
         LocalDate evaluationDate,
         String pair,
@@ -24,9 +24,9 @@ public record NdfResponse(
         double fxSpot,
         double contractedNdf,
         double marketNdf,
-        @Schema(description = "(contractedNdf - fxSpot) * 10,000, dimensionless pip count.")
+        @Schema(description = "(contractedNdf - fxSpot) * pipScale, dimensionless pip count.")
         double contractedPoints,
-        @Schema(description = "(marketNdf - fxSpot) * 10,000, dimensionless pip count.")
+        @Schema(description = "(marketNdf - fxSpot) * pipScale, dimensionless pip count.")
         double marketPoints,
         @Schema(description = "Discounted USD cash settlement NPV.")
         double npvUsd,
@@ -42,7 +42,14 @@ public record NdfResponse(
         @Schema(description = "FX delta: npvUsd(marketNdf × 1.01) minus base npvUsd")
         double fxDeltaUsd,
         @Schema(description = "Parallel USD IR01: npvUsd(curve + 1bp) minus base npvUsd")
-        double ir01
+        double ir01,
+        @Schema(description = "Pair pip scale used for points display "
+                + "(CNY/BRL 10000, TWD 1000, KRW 100).")
+        double pipScale,
+        @Schema(description = "Human joint-calendar label, e.g. US SOFR + China IB.")
+        String calendarName,
+        @Schema(description = "Optional holiday-table caveat; empty when none applies.")
+        String holidayCaveat
 ) {
 
     @Schema(description = "OIS curve provenance request-locally rebuilt on the pricing worker.")

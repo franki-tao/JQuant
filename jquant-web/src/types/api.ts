@@ -1308,23 +1308,26 @@ export interface SofrCapFloorPreset extends PresetItem<SofrCapFloorRequest> {
 
 export type NdfSide = 'BUY_USD' | 'SELL_USD';
 
+export type NdfPair = 'USD/CNY' | 'USD/KRW' | 'USD/TWD' | 'USD/BRL';
+
 /**
- * Cash-settled USD/CNY NDF ticket. Spot and NDF outrights are CNY per USD.
+ * Cash-settled USD NDF ticket for USD/CNY, USD/KRW, USD/TWD or USD/BRL.
+ * Spot and NDF outrights are quote currency per USD for the selected pair.
  * The workbench attaches the USD SOFR session and never copies curve pillars
- * from the preset. EUR is not required.
+ * from the preset. EUR is not required. Omitted pair defaults to USD/CNY.
  */
 export interface NdfRequest {
   evaluationDate: string;
   /** Preset embeds a demo USD curve for API/Swagger; workbench replaces with session. */
   usdCurve?: OisBootstrapRequest | null;
-  pair?: string | null;
+  pair?: NdfPair | string | null;
   settlementCurrency?: string | null;
   quoteConvention?: string | null;
-  /** Required strictly positive CNY per USD spot. */
+  /** Required strictly positive quote-currency-per-USD spot. */
   fxSpot?: number | null;
-  /** Required strictly positive contracted NDF outright in CNY per USD. */
+  /** Required strictly positive contracted NDF outright in quote currency per USD. */
   contractedNdf?: number | null;
-  /** Required strictly positive market NDF outright in CNY per USD. */
+  /** Required strictly positive market NDF outright in quote currency per USD. */
   marketNdf?: number | null;
   side?: NdfSide | string;
   usdNotional?: number | null;
@@ -1372,9 +1375,9 @@ export interface NdfResponse {
   fxSpot: number;
   contractedNdf: number;
   marketNdf: number;
-  /** (contractedNdf - fxSpot) * 10,000, dimensionless pip count. */
+  /** (contractedNdf - fxSpot) * pipScale, dimensionless pip count. */
   contractedPoints: number;
-  /** (marketNdf - fxSpot) * 10,000, dimensionless pip count. */
+  /** (marketNdf - fxSpot) * pipScale, dimensionless pip count. */
   marketPoints: number;
   npvUsd: number;
   undiscountedSettlementUsd: number;
@@ -1388,6 +1391,12 @@ export interface NdfResponse {
   fxDeltaUsd: number;
   /** Parallel USD IR01 per +1bp continuous zero spread. */
   ir01: number;
+  /** Pair pip scale (CNY/BRL 10000, TWD 1000, KRW 100). */
+  pipScale: number;
+  /** Human joint-calendar label. */
+  calendarName: string;
+  /** Optional holiday-table caveat; empty when none. */
+  holidayCaveat?: string | null;
 }
 
 export interface NdfPreset extends PresetItem<NdfRequest> {

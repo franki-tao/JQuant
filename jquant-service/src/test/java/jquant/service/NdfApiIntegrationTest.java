@@ -40,6 +40,44 @@ class NdfApiIntegrationTest {
     private static final double DEMO_FX_DELTA_USD = 97810.5505455746;
     private static final double DEMO_IR01 = -0.343446077162298;
 
+    // KRW / TWD / BRL 3M locks from the first correct multi-pair analyze run —
+    // not official QuantLib fixtures. Eval 2026-12-01, BUY_USD, illustrative marks.
+    private static final String KRW_PRESET_ID = "usd-krw-ndf-demo";
+    private static final double KRW_FX_SPOT = 1350.00;
+    private static final double KRW_CONTRACTED = 1350.00;
+    private static final double KRW_MARKET = 1351.00;
+    private static final String KRW_SPOT_DATE = "2026-12-03";
+    private static final String KRW_FIXING_DATE = "2027-02-26";
+    private static final String KRW_VALUE_DATE = "2027-03-03";
+    private static final double KRW_UNDISCOUNTED = 7401.924500370096;
+    private static final double KRW_NPV_USD = 7322.347614083831;
+    private static final double KRW_FX_DELTA_USD = 97872.96315854619;
+    private static final double KRW_IR01 = -0.18456095634337544;
+
+    private static final String TWD_PRESET_ID = "usd-twd-ndf-demo";
+    private static final double TWD_FX_SPOT = 32.000;
+    private static final double TWD_CONTRACTED = 32.000;
+    private static final double TWD_MARKET = 32.100;
+    private static final String TWD_SPOT_DATE = "2026-12-03";
+    private static final String TWD_FIXING_DATE = "2027-02-26";
+    private static final String TWD_VALUE_DATE = "2027-03-03";
+    private static final double TWD_UNDISCOUNTED = 31152.647975078322;
+    private static final double TWD_NPV_USD = 30817.730924072883;
+    private static final double TWD_FX_DELTA_USD = 97640.33560102098;
+    private static final double TWD_IR01 = -0.7767658941447735;
+
+    private static final String BRL_PRESET_ID = "usd-brl-ndf-demo";
+    private static final double BRL_FX_SPOT = 5.2500;
+    private static final double BRL_CONTRACTED = 5.2500;
+    private static final double BRL_MARKET = 5.2600;
+    private static final String BRL_SPOT_DATE = "2026-12-03";
+    private static final String BRL_FIXING_DATE = "2027-03-01";
+    private static final String BRL_VALUE_DATE = "2027-03-03";
+    private static final double BRL_UNDISCOUNTED = 19011.40684410606;
+    private static final double BRL_NPV_USD = 18807.018301572327;
+    private static final double BRL_FX_DELTA_USD = 97759.25354777901;
+    private static final double BRL_IR01 = -0.47403393920103554;
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -67,8 +105,11 @@ class NdfApiIntegrationTest {
 
         mockMvc.perform(get("/api/v1/fx-ndf/presets"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$.length()").value(4))
                 .andExpect(jsonPath("$[0].id").value(DEMO_PRESET_ID))
+                .andExpect(jsonPath("$[1].id").value(KRW_PRESET_ID))
+                .andExpect(jsonPath("$[2].id").value(TWD_PRESET_ID))
+                .andExpect(jsonPath("$[3].id").value(BRL_PRESET_ID))
                 .andExpect(jsonPath("$[0].usdCurrency").value("USD"))
                 .andExpect(jsonPath("$[0].usdOvernightIndex").value("SOFR"))
                 .andExpect(jsonPath("$[0].description").value(
@@ -97,6 +138,20 @@ class NdfApiIntegrationTest {
                 .andExpect(jsonPath("$[0].request.usdCurve.overnightIndex").value("SOFR"))
                 .andExpect(jsonPath("$[0].request.usdCurve.evaluationDate").value("2026-12-01"))
                 .andExpect(jsonPath("$[0].request.usdCurve.quotes.length()").value(18));
+
+        mockMvc.perform(get("/api/v1/fx-ndf/presets"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[1].request.pair").value("USD/KRW"))
+                .andExpect(jsonPath("$[1].request.fxSpot").value(KRW_FX_SPOT))
+                .andExpect(jsonPath("$[1].request.marketNdf").value(KRW_MARKET))
+                .andExpect(jsonPath("$[1].description").value(
+                        org.hamcrest.Matchers.containsString("illustrative")))
+                .andExpect(jsonPath("$[2].request.pair").value("USD/TWD"))
+                .andExpect(jsonPath("$[2].request.fxSpot").value(TWD_FX_SPOT))
+                .andExpect(jsonPath("$[2].description").value(
+                        org.hamcrest.Matchers.containsString("end in 2026")))
+                .andExpect(jsonPath("$[3].request.pair").value("USD/BRL"))
+                .andExpect(jsonPath("$[3].request.fxSpot").value(BRL_FX_SPOT));
     }
 
     @Test
@@ -117,6 +172,9 @@ class NdfApiIntegrationTest {
         assertThat(response.path("marketNdf").asDouble()).isEqualTo(DEMO_MARKET_NDF);
         assertThat(response.path("engine").asText()).isEqualTo("Cash Settlement");
         assertThat(response.path("elapsedMs").asDouble()).isNotNegative();
+        assertThat(response.path("pipScale").asDouble()).isEqualTo(10_000.0);
+        assertThat(response.path("calendarName").asText()).isEqualTo("US SOFR + China IB");
+        assertThat(response.path("holidayCaveat").asText()).contains("end in 2025");
 
         assertThat(response.path("contractedPoints").asDouble())
                 .isCloseTo((DEMO_CONTRACTED_NDF - DEMO_FX_SPOT) * 10_000.0, within(1.0e-9));
@@ -187,6 +245,132 @@ class NdfApiIntegrationTest {
         assertThat(sell.path("undiscountedSettlementUsd").asDouble())
                 .isCloseTo(-buy.path("undiscountedSettlementUsd").asDouble(), within(1.0e-6));
         assertThat(sell.path("engine").asText()).isEqualTo("Cash Settlement");
+    }
+
+    @Test
+    void omittedPairDefaultsToUsdCnyLockedNumbers() throws Exception {
+        ObjectNode omitted = demoRequest();
+        omitted.remove("pair");
+        omitted.remove("quoteConvention");
+        JsonNode response = analyze(omitted);
+
+        assertThat(response.path("pair").asText()).isEqualTo("USD/CNY");
+        assertThat(response.path("quoteConvention").asText()).isEqualTo("CNY_PER_USD");
+        assertThat(response.path("spotDate").asText()).isEqualTo(DEMO_SPOT_DATE);
+        assertThat(response.path("fixingDate").asText()).isEqualTo(DEMO_FIXING_DATE);
+        assertThat(response.path("valueDate").asText()).isEqualTo(DEMO_VALUE_DATE);
+        assertThat(response.path("npvUsd").asDouble()).isCloseTo(DEMO_NPV_USD, within(1.0e-9));
+        assertThat(response.path("engine").asText()).isEqualTo("Cash Settlement");
+    }
+
+    @Test
+    void threeMonthBuyUsdKrwNdfPricesAndRollsDates() throws Exception {
+        JsonNode response = analyze(presetRequest(KRW_PRESET_ID));
+
+        assertThat(response.path("pair").asText()).isEqualTo("USD/KRW");
+        assertThat(response.path("quoteConvention").asText()).isEqualTo("KRW_PER_USD");
+        assertThat(response.path("sideLabel").asText()).isEqualTo("Buy USD / sell KRW");
+        assertThat(response.path("engine").asText()).isEqualTo("Cash Settlement");
+        assertThat(response.path("pipScale").asDouble()).isEqualTo(100.0);
+        assertThat(response.path("calendarName").asText())
+                .isEqualTo("US SOFR + South-Korean settlement");
+        assertThat(response.path("holidayCaveat").asText()).isEmpty();
+        assertThat(response.path("marketPoints").asDouble()).isCloseTo(100.0, within(1.0e-9));
+
+        double expectedUndiscounted =
+                DEMO_USD_NOTIONAL * (KRW_MARKET - KRW_CONTRACTED) / KRW_MARKET;
+        double undiscounted = response.path("undiscountedSettlementUsd").asDouble();
+        double df = response.path("usdDiscountFactor").asDouble();
+        double npv = response.path("npvUsd").asDouble();
+        assertThat(undiscounted).isCloseTo(expectedUndiscounted, within(1.0e-6));
+        assertThat(npv).isCloseTo(df * undiscounted, within(1.0e-6));
+        assertThat(response.path("fxDeltaUsd").asDouble()).isPositive();
+        assertThat(response.path("ir01").asDouble()).isNegative();
+
+        assertThat(response.path("spotDate").asText()).isEqualTo(KRW_SPOT_DATE);
+        assertThat(response.path("fixingDate").asText()).isEqualTo(KRW_FIXING_DATE);
+        assertThat(response.path("valueDate").asText()).isEqualTo(KRW_VALUE_DATE);
+        assertThat(df).isCloseTo(DEMO_USD_DISCOUNT_FACTOR, within(1.0e-12));
+        assertThat(undiscounted).isCloseTo(KRW_UNDISCOUNTED, within(1.0e-9));
+        assertThat(npv).isCloseTo(KRW_NPV_USD, within(1.0e-9));
+        assertThat(response.path("fxDeltaUsd").asDouble())
+                .isCloseTo(KRW_FX_DELTA_USD, within(1.0e-6));
+        assertThat(response.path("ir01").asDouble()).isCloseTo(KRW_IR01, within(1.0e-9));
+
+        ObjectNode sellReq = presetRequest(KRW_PRESET_ID);
+        sellReq.put("side", "SELL_USD");
+        JsonNode sell = analyze(sellReq);
+        assertThat(sell.path("sideLabel").asText()).isEqualTo("Sell USD / buy KRW");
+        assertThat(sell.path("npvUsd").asDouble()).isCloseTo(-npv, within(1.0e-6));
+    }
+
+    @Test
+    void threeMonthBuyUsdTwdNdfPricesAndRollsDates() throws Exception {
+        JsonNode response = analyze(presetRequest(TWD_PRESET_ID));
+
+        assertThat(response.path("pair").asText()).isEqualTo("USD/TWD");
+        assertThat(response.path("quoteConvention").asText()).isEqualTo("TWD_PER_USD");
+        assertThat(response.path("sideLabel").asText()).isEqualTo("Buy USD / sell TWD");
+        assertThat(response.path("engine").asText()).isEqualTo("Cash Settlement");
+        assertThat(response.path("pipScale").asDouble()).isEqualTo(1_000.0);
+        assertThat(response.path("calendarName").asText()).isEqualTo("US SOFR + Taiwan TSEC");
+        assertThat(response.path("holidayCaveat").asText()).contains("end in 2026");
+        assertThat(response.path("marketPoints").asDouble()).isCloseTo(100.0, within(1.0e-9));
+
+        double expectedUndiscounted =
+                DEMO_USD_NOTIONAL * (TWD_MARKET - TWD_CONTRACTED) / TWD_MARKET;
+        double undiscounted = response.path("undiscountedSettlementUsd").asDouble();
+        double df = response.path("usdDiscountFactor").asDouble();
+        double npv = response.path("npvUsd").asDouble();
+        assertThat(undiscounted).isCloseTo(expectedUndiscounted, within(1.0e-6));
+        assertThat(npv).isCloseTo(df * undiscounted, within(1.0e-6));
+        assertThat(response.path("fxDeltaUsd").asDouble()).isPositive();
+        assertThat(response.path("ir01").asDouble()).isNegative();
+
+        assertThat(response.path("spotDate").asText()).isEqualTo(TWD_SPOT_DATE);
+        assertThat(response.path("fixingDate").asText()).isEqualTo(TWD_FIXING_DATE);
+        assertThat(response.path("valueDate").asText()).isEqualTo(TWD_VALUE_DATE);
+        assertThat(df).isCloseTo(DEMO_USD_DISCOUNT_FACTOR, within(1.0e-12));
+        assertThat(undiscounted).isCloseTo(TWD_UNDISCOUNTED, within(1.0e-9));
+        assertThat(npv).isCloseTo(TWD_NPV_USD, within(1.0e-9));
+        assertThat(response.path("fxDeltaUsd").asDouble())
+                .isCloseTo(TWD_FX_DELTA_USD, within(1.0e-6));
+        assertThat(response.path("ir01").asDouble()).isCloseTo(TWD_IR01, within(1.0e-9));
+    }
+
+    @Test
+    void threeMonthBuyUsdBrlNdfPricesAndRollsDates() throws Exception {
+        JsonNode response = analyze(presetRequest(BRL_PRESET_ID));
+
+        assertThat(response.path("pair").asText()).isEqualTo("USD/BRL");
+        assertThat(response.path("quoteConvention").asText()).isEqualTo("BRL_PER_USD");
+        assertThat(response.path("sideLabel").asText()).isEqualTo("Buy USD / sell BRL");
+        assertThat(response.path("engine").asText()).isEqualTo("Cash Settlement");
+        assertThat(response.path("pipScale").asDouble()).isEqualTo(10_000.0);
+        assertThat(response.path("calendarName").asText())
+                .isEqualTo("US SOFR + Brazil settlement");
+        assertThat(response.path("holidayCaveat").asText()).isEmpty();
+        assertThat(response.path("marketPoints").asDouble()).isCloseTo(100.0, within(1.0e-9));
+
+        double expectedUndiscounted =
+                DEMO_USD_NOTIONAL * (BRL_MARKET - BRL_CONTRACTED) / BRL_MARKET;
+        double undiscounted = response.path("undiscountedSettlementUsd").asDouble();
+        double df = response.path("usdDiscountFactor").asDouble();
+        double npv = response.path("npvUsd").asDouble();
+        assertThat(undiscounted).isCloseTo(expectedUndiscounted, within(1.0e-6));
+        assertThat(npv).isCloseTo(df * undiscounted, within(1.0e-6));
+        assertThat(response.path("fxDeltaUsd").asDouble()).isPositive();
+        assertThat(response.path("ir01").asDouble()).isNegative();
+
+        assertThat(response.path("spotDate").asText()).isEqualTo(BRL_SPOT_DATE);
+        assertThat(response.path("fixingDate").asText()).isEqualTo(BRL_FIXING_DATE);
+        assertThat(response.path("valueDate").asText()).isEqualTo(BRL_VALUE_DATE);
+        assertThat(df).isCloseTo(DEMO_USD_DISCOUNT_FACTOR, within(1.0e-12));
+        assertThat(undiscounted).isCloseTo(BRL_UNDISCOUNTED, within(1.0e-9));
+        assertThat(npv).isCloseTo(BRL_NPV_USD, within(1.0e-9));
+        assertThat(response.path("fxDeltaUsd").asDouble())
+                .isCloseTo(BRL_FX_DELTA_USD, within(1.0e-6));
+        assertThat(response.path("ir01").asDouble()).isCloseTo(BRL_IR01, within(1.0e-9));
     }
 
     @Test
@@ -261,6 +445,10 @@ class NdfApiIntegrationTest {
         badQuote.put("quoteConvention", "USD_PER_CNY");
         expectBadRequest(badQuote, "Unsupported quoteConvention");
 
+        ObjectNode mismatchedQuote = presetRequest(KRW_PRESET_ID);
+        mismatchedQuote.put("quoteConvention", "CNY_PER_USD");
+        expectBadRequest(mismatchedQuote, "Unsupported quoteConvention");
+
         ObjectNode negLag = demoRequest();
         negLag.put("fixingLagDays", -1);
         expectBadRequest(negLag, "fixingLagDays must be a non-negative integer");
@@ -282,11 +470,19 @@ class NdfApiIntegrationTest {
     // ------------------------------------------------------------------
 
     private ObjectNode demoRequest() throws Exception {
-        JsonNode preset = ndfPreset();
+        return presetRequest(DEMO_PRESET_ID);
+    }
+
+    private ObjectNode presetRequest(String presetId) throws Exception {
+        JsonNode preset = ndfPreset(presetId);
         return (ObjectNode) preset.path("request").deepCopy();
     }
 
     private JsonNode ndfPreset() throws Exception {
+        return ndfPreset(DEMO_PRESET_ID);
+    }
+
+    private JsonNode ndfPreset(String presetId) throws Exception {
         JsonNode presets = objectMapper.readTree(
                 mockMvc.perform(get("/api/v1/fx-ndf/presets"))
                         .andExpect(status().isOk())
@@ -294,11 +490,11 @@ class NdfApiIntegrationTest {
                         .getResponse()
                         .getContentAsString());
         for (JsonNode preset : presets) {
-            if (DEMO_PRESET_ID.equals(preset.path("id").asText())) {
+            if (presetId.equals(preset.path("id").asText())) {
                 return preset;
             }
         }
-        throw new AssertionError("missing NDF preset " + DEMO_PRESET_ID);
+        throw new AssertionError("missing NDF preset " + presetId);
     }
 
     private JsonNode analyze(JsonNode request) throws Exception {
