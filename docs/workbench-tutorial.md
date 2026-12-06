@@ -16,15 +16,15 @@ The browser opens at the menu home (`/`). From there, or from the grouped header
 
 ## Menu home & navigation
 
-The menu home at `/` is a pricing-studio directory, not another tab row. Fourteen workbenches are grouped by desk: **Curves** (Yield Curves); **Rates** (Fixed-Rate Bonds, FRN, OIS, Swaptions, SOFR Cap/Floor); **Credit** (CDS); **Equity** (Equity TRS); **FX** (XCCY, FX Forward, FX Swap, NDF); and **Labs** (Convertibles, Option Engine Lab). A click opens that product's route — for example `/fx/xccy` or `/fx/ndf`. The JQ brand in the header returns home. The grouped header nav switches pages without dropping the session curves. Yield Curves publishes two slots — **USD SOFR** and **EUR ESTR** — and both stay attached when you move between desks. XCCY, FX Forward, and FX Swap require both sessions, with matching as-of dates. The NDF ticket binds the USD SOFR slot only; EUR is not required. The OIS ticket binds only the selected currency's session (USD SOFR or EUR ESTR); it does not require both. The FRN ticket binds the USD SOFR slot only. The other Rates tickets, plus Credit and Equity, also bind the USD SOFR slot only.
+The menu home at `/` is a pricing-studio directory, not another tab row. Fifteen workbenches are grouped by desk: **Curves** (Yield Curves); **Rates** (Fixed-Rate Bonds, FRN, OIS, Swaptions, SOFR Cap/Floor); **Credit** (CDS); **Equity** (Equity TRS); **FX** (XCCY, FX Forward, FX Swap, NDF, FX Option); and **Labs** (Convertibles, Option Engine Lab). A click opens that product's route — for example `/fx/xccy` or `/fx/fx-option`. The JQ brand in the header returns home. The grouped header nav switches pages without dropping the session curves. Yield Curves publishes two slots — **USD SOFR** and **EUR ESTR** — and both stay attached when you move between desks. XCCY, FX Forward, FX Swap, and FX Option require both sessions, with matching as-of dates. The NDF ticket binds the USD SOFR slot only; EUR is not required. The OIS ticket binds only the selected currency's session (USD SOFR or EUR ESTR); it does not require both. The FRN ticket binds the USD SOFR slot only. The other Rates tickets, plus Credit and Equity, also bind the USD SOFR slot only.
 
 ![Menu home at /, with the six desks and the FX panel showing XCCY, FX Forward, FX Swap, and NDF](assets/workbench-tutorial/16-home-fx-desk-panel.png)
 
-*Menu home (`/`). The FX desk lists constant-notional or mark-to-market USD/EUR overnight basis (XCCY), the spot-starting FX Forward, the near+far FX Swap, and the cash-settled USD/CNY NDF. The subtitle names both USD SOFR and EUR ESTR session curves; when a slot is attached, a matching chip appears in the home header.*
+*Menu home FX panel as it looked when the NDF ticket was added (XCCY, FX Forward, FX Swap, NDF). The current FX desk, including FX Option, is shown in figure 25. The subtitle names both USD SOFR and EUR ESTR session curves; when a slot is attached, a matching chip appears in the home header.*
 
 ![FX header dropdown on the menu home, listing XCCY, FX Forward, FX Swap, and NDF](assets/workbench-tutorial/16b-fx-header-dropdown.png)
 
-*The FX header menu, here opened on the menu home. It lists XCCY, FX Forward, FX Swap, and NDF, and reaches `/fx/xccy`, `/fx/fx-forward`, `/fx/fx-swap`, and `/fx/ndf`.*
+*The FX header menu as it looked when the NDF ticket was added (XCCY, FX Forward, FX Swap, NDF). The current FX list, including FX Option, is shown in figure 25.*
 
 ## 1. Yield Curves
 
@@ -174,7 +174,7 @@ The Rates desk order is **Fixed-Rate Bonds**, **FRN**, **OIS**, **Swaptions**, t
 
 ![Menu home Rates panel listing Fixed-Rate Bonds, FRN, OIS, Swaptions, and SOFR Cap/Floor among fourteen workbenches](assets/workbench-tutorial/22-home-rates-panel-frn.png)
 
-*Menu home (`/`) with the Rates panel. FRN sits immediately after Fixed-Rate Bonds. The subtitle names fourteen workbenches; demo spreads and curve pillars are illustrative, not live market data.*
+*Menu home Rates panel as it looked when the FRN ticket was added. The current directory, with fifteen workbenches including FX Option, is shown in figure 25. Demo spreads and curve pillars are illustrative, not live market data.*
 
 With no USD SOFR session attached, Price & Analyze stays muted (slate) and the ticket shows a session-required banner. The workbench never pastes preset pillars and never falls back to a flat discount curve.
 
@@ -470,3 +470,42 @@ Key results (from the shot above):
 | Spot / fixing / value | 2026-12-03 / 2027-03-01 / 2027-03-03 |
 
 The FX delta is the USD NPV change from a +1% relative bump of the **market NDF** mark (contracted rate held). The IR01 is a single parallel +1 bp USD discounting bump; there is no bucketed IR01 table on this ticket.
+
+## 10. FX Option
+
+The FX desk order is **XCCY**, **FX Forward**, **FX Swap**, **NDF**, then **FX Option**. This is a first-class USD/EUR European Call/Put ticket priced with Garman–Kohlhagen on the session curves — not a replacement for Option Engine Lab. Open it at `/fx/fx-option`.
+
+![Menu home FX panel listing XCCY, FX Forward, FX Swap, NDF, and FX Option among fifteen workbenches](assets/workbench-tutorial/25-home-fx-panel-fx-option.png)
+
+*Menu home (`/`) with the FX panel. FX Option sits after NDF. The subtitle names fifteen workbenches; demo spots, strikes and vols are illustrative, not live market data.*
+
+The ticket needs both the **USD SOFR** and **EUR ESTR** sessions, with matching as-of dates. Until both are attached, Price & Analyze stays muted (slate). The workbench never pastes preset pillars and never falls back to a flat discount curve. Spot and implied vol are ticket inputs (USD per EUR, vol in percent).
+
+![FX Option ticket with no sessions: session-required banner and muted Price & Analyze button](assets/workbench-tutorial/26-fx-option-no-session-curve.png)
+
+*FX Option at `/fx/fx-option` with no USD SOFR / EUR ESTR sessions. Pricing is disabled until both Yield Curves bootstraps are attached. Delivery matches the FX Forward value date; expiry is two business days before delivery.*
+
+After bootstrapping **USD SOFR** and **EUR ESTR** (as-of 2026-12-01) and clicking **Price & Analyze FX Option** on the default ATM-spot demo (BUY CALL, 3M, EUR notional 1,000,000, spot 1.10, strike 1.10, vol 10%):
+
+![FX Option results after both sessions are attached: NPV, unit premium, delta, vega, fair forward, FX delta and dual IR01](assets/workbench-tutorial/27-fx-option-results-heroes.png)
+
+*USD/EUR 3M ATM-spot European call, sessions as-of 2026-12-01. Engine: GarmanKohlhagen. In this shot the elapsed time is 97.1 ms. Expiry / delivery 2027-03-01 / 2027-03-03. Demo spots, strikes and vols are illustrative, not live market data.*
+
+Key results (from the shot above):
+
+| Metric | Value |
+| --- | --- |
+| NPV (USD) | 24,776.62 |
+| Unit premium | 0.0248 |
+| Delta | 551,453.02 |
+| Vega | 214,807.28 |
+| Fair forward | 1.1062 |
+| Engine | GarmanKohlhagen |
+| Elapsed | 97.1 ms |
+| FX delta · per 1% | 6,494.76 |
+| IR01 USD · per 1bp | 14.35 |
+| IR01 EUR · per 1bp | −14.95 |
+| Expiry / delivery | 2027-03-01 / 2027-03-03 |
+
+The 3M cash-and-carry fair forward is a little above the 1.10 ATM-spot strike, so this long call is slightly in-the-money on a forward basis (unit delta about 0.55). **FX delta · per 1%** is the change in USD NPV after a request-local +1% spot bump, with strike, vol and the session curves held fixed. **IR01 USD / EUR · per 1bp** are parallel +1 bp zero-spread bumps on each session curve; higher USD rates lift the forward and help the call, while higher EUR rates do the opposite.
+

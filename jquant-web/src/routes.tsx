@@ -8,6 +8,7 @@ import { EquityTrsWorkbench } from './components/EquityTrsWorkbench';
 import { FxForwardWorkbench } from './components/FxForwardWorkbench';
 import { FxSwapWorkbench } from './components/FxSwapWorkbench';
 import { NdfWorkbench } from './components/NdfWorkbench';
+import { FxOptionWorkbench } from './components/FxOptionWorkbench';
 import { OisWorkbench } from './components/OisWorkbench';
 import { OptionLab } from './components/OptionLab';
 import { SofrCapFloorWorkbench } from './components/SofrCapFloorWorkbench';
@@ -98,6 +99,16 @@ const NdfRoute: React.FC = () => {
   return <NdfWorkbench sharedUsdCurve={bootstrappedUsdCurve} />;
 };
 
+const FxOptionRoute: React.FC = () => {
+  const { bootstrappedUsdCurve, bootstrappedEurCurve } = useShellContext();
+  return (
+    <FxOptionWorkbench
+      sharedUsdCurve={bootstrappedUsdCurve}
+      sharedEurCurve={bootstrappedEurCurve}
+    />
+  );
+};
+
 const OisRoute: React.FC = () => {
   const { bootstrappedUsdCurve, bootstrappedEurCurve } = useShellContext();
   return (
@@ -126,6 +137,7 @@ export const ROUTE_ELEMENTS: Record<ActiveTab, React.ReactElement> = {
   'fx-forward': <FxForwardRoute />,
   'fx-swap': <FxSwapRoute />,
   'fx-ndf': <NdfRoute />,
+  'fx-option': <FxOptionRoute />,
   convertibles: <ConvertiblesRoute />,
   options: <OptionsRoute />,
 };

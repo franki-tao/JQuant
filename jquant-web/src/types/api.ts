@@ -1563,3 +1563,99 @@ export interface FrnPreset extends PresetItem<FrnRequest> {
   overnightIndex: string;
 }
 
+/**
+ * Session-curve USD/EUR European FX option (Garman–Kohlhagen). The workbench
+ * attaches USD SOFR + EUR ESTR sessions and never copies preset pillars.
+ * Side BUY/SELL refers to the option. Volatility is absolute (e.g. 0.10).
+ */
+export type FxOptionType = 'CALL' | 'PUT';
+export type FxOptionSide = 'BUY' | 'SELL';
+
+export interface FxOptionRequest {
+  evaluationDate: string;
+  usdCurve?: OisBootstrapRequest | null;
+  eurCurve?: OisBootstrapRequest | null;
+  optionType?: FxOptionType | string;
+  side?: FxOptionSide | string;
+  tenor?: string | null;
+  expiryDate?: string | null;
+  deliveryDate?: string | null;
+  eurNotional?: number | null;
+  fxSpot?: number | null;
+  strike?: number | null;
+  /** Absolute Black vol (0.10 = 10%). */
+  volatility?: number | null;
+  fxQuoteConvention?: string | null;
+}
+
+export interface FxOptionCurveProvenance {
+  currency: string;
+  overnightIndex: string;
+  interpolation: string;
+  interpolatorTrait: string;
+  evaluationDate: string;
+  referenceDate: string;
+  curveEnd: string;
+  settlementDays: number;
+  curveDayCounter: string;
+  curveReused: boolean;
+}
+
+export interface FxOptionFxProvenance {
+  pair: string;
+  quote: string;
+  spot: number;
+  quoteConvention: string;
+  spotDate: string;
+  expiryDate: string;
+  deliveryDate: string;
+}
+
+export interface FxOptionResponse {
+  evaluationDate: string;
+  optionType: string;
+  side: string;
+  sideLabel: string;
+  eurNotional: number;
+  impliedUsdNotional: number;
+  spotDate: string;
+  expiryDate: string;
+  deliveryDate: string;
+  tenor: string;
+  fxSpot: number;
+  strike: number;
+  volatility: number;
+  fxQuoteConvention: string;
+  fairForward: number;
+  moneyness: number;
+  npvUsd: number;
+  unitPremiumUsd: number;
+  /** Scaled analytic spot delta (USD per 1.00 spot). */
+  delta: number;
+  /** Unscaled analytic spot delta. */
+  unitDelta: number;
+  gamma: number;
+  /** Scaled analytic vega per 1.00 absolute vol. */
+  vega: number;
+  theta: number;
+  rhoUsd: number;
+  rhoEur: number;
+  fxDeltaUsd: number;
+  ir01Usd: number;
+  ir01Eur: number;
+  /** Exact engine label: "GarmanKohlhagen". */
+  engine: string;
+  usdCurve: FxOptionCurveProvenance;
+  eurCurve: FxOptionCurveProvenance;
+  fx: FxOptionFxProvenance;
+  elapsedMs: number;
+  disclaimer: string;
+}
+
+export interface FxOptionPreset extends PresetItem<FxOptionRequest> {
+  usdCurrency: string;
+  usdOvernightIndex: string;
+  eurCurrency: string;
+  eurOvernightIndex: string;
+}
+

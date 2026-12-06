@@ -19,6 +19,9 @@ import type {
   FxForwardPreset,
   FxForwardRequest,
   FxForwardResponse,
+  FxOptionPreset,
+  FxOptionRequest,
+  FxOptionResponse,
   FxSwapPreset,
   FxSwapRequest,
   FxSwapResponse,
@@ -199,6 +202,15 @@ export const api = {
 
   analyzeFrn: (payload: FrnRequest) =>
     requestJson<FrnResponse>('/api/v1/frn/analyze', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getFxOptionPresets: () =>
+    requestJson<FxOptionPreset[]>('/api/v1/fx-option/presets'),
+
+  analyzeFxOption: (payload: FxOptionRequest) =>
+    requestJson<FxOptionResponse>('/api/v1/fx-option/analyze', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

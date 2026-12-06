@@ -16,6 +16,7 @@ export type ActiveTab =
   | 'fx-forward'
   | 'fx-swap'
   | 'fx-ndf'
+  | 'fx-option'
   | 'sofr-capfloor'
   | 'ois'
   | 'options';
@@ -135,6 +136,12 @@ export const NAV_GROUPS: NavGroup[] = [
         label: 'NDF',
         path: '/fx/ndf',
         description: 'Cash-settled USD/CNY non-deliverable forward',
+      },
+      {
+        tab: 'fx-option',
+        label: 'FX Option',
+        path: '/fx/fx-option',
+        description: 'USD/EUR European FX option (Garman–Kohlhagen)',
       },
     ],
   },
