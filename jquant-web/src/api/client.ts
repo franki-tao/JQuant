@@ -23,6 +23,9 @@ import type {
   NdfPreset,
   NdfRequest,
   NdfResponse,
+  OisPreset,
+  OisRequest,
+  OisResponse,
   HybridBondPresets,
   OisBootstrapRequest,
   OisBootstrapResponse,
@@ -177,6 +180,14 @@ export const api = {
 
   analyzeSofrCapFloor: (payload: SofrCapFloorRequest) =>
     requestJson<SofrCapFloorResponse>('/api/v1/sofr-capfloor/analyze', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getOisPresets: () => requestJson<OisPreset[]>('/api/v1/ois/presets'),
+
+  analyzeOis: (payload: OisRequest) =>
+    requestJson<OisResponse>('/api/v1/ois/analyze', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

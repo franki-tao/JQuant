@@ -16,6 +16,7 @@ export type ActiveTab =
   | 'fx-swap'
   | 'fx-ndf'
   | 'sofr-capfloor'
+  | 'ois'
   | 'options';
 
 export interface NavItem {
@@ -55,6 +56,12 @@ export const NAV_GROUPS: NavGroup[] = [
         label: 'Fixed-Rate Bonds',
         path: '/rates/bonds',
         description: 'SOFR-discounted fixed-rate bonds',
+      },
+      {
+        tab: 'ois',
+        label: 'OIS',
+        path: '/rates/ois',
+        description: 'USD SOFR / EUR ESTR overnight-indexed swap',
       },
       {
         tab: 'swaptions',
