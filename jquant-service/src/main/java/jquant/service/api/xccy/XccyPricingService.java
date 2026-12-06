@@ -56,7 +56,7 @@ import java.util.Optional;
  * spread. Both modes are priced on the same curves and spot.
  *
  * <p>The domestic curve is locked to USD + SOFR and the foreign curve to EUR +
- * ESTR. The EUR curve is a standalone ESTR OIS demo curve, not a
+ * ESTR. The preset may embed a demo EUR ESTR OIS curve; the workbench attaches the EUR ESTR session. Not a
  * cross-currency implied discount curve. FX spot is a request-local
  * {@link SimpleQuote}; nothing is read from or written to a process-wide FX
  * store. Both OIS curves are read through {@link OisCurveCache#resolve} and
@@ -926,10 +926,12 @@ public class XccyPricingService {
                 "USD/EUR overnight basis swap demo",
                 String.format(
                         "Demo USD SOFR versus EUR ESTR constant-notional overnight basis swap at "
-                                + "FX %.2f and %+.0f bp EUR basis. The EUR curve is a standalone "
-                                + "ESTR OIS demo, not a cross-currency implied discount curve. %s "
+                                + "FX %.2f and %+.0f bp EUR basis. The preset payload embeds a demo "
+                                + "EUR ESTR OIS curve for API/Swagger clients; the workbench attaches "
+                                + "the EUR ESTR session curve from Yield Curves, not a cross-currency "
+                                + "implied discount curve. %s "
                                 + "A mark-to-market mode is available on the ticket. "
-                                + "Attach the USD SOFR session curve before analyzing.",
+                                + "Attach the USD SOFR and EUR ESTR session curves before analyzing.",
                         DEFAULT_FX_SPOT,
                         DEFAULT_FOREIGN_SPREAD * 10_000.0,
                         DEMO_DISCLAIMER),

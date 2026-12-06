@@ -18,8 +18,8 @@ public record XccyRequest(
                 + "and forecast SOFR. There is no flat discount fallback.")
         OisBootstrapRequest domesticCurve,
 
-        @Schema(description = "Required foreign OIS definition: EUR + ESTR. A standalone ESTR OIS curve, "
-                + "not a cross-currency implied discount curve.")
+        @Schema(description = "Required foreign OIS definition: EUR + ESTR (workbench session or "
+                + "embedded demo for API/Swagger clients); not a cross-currency implied discount curve.")
         OisBootstrapRequest foreignCurve,
 
         @Schema(description = "FX spot in domestic currency per unit of foreign currency (USD per EUR). "

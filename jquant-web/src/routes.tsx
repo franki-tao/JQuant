@@ -15,48 +15,73 @@ import type { ActiveTab } from './nav/groups';
 import { useShellContext } from './nav/shell';
 
 const YieldCurvesRoute: React.FC = () => {
-  const { onCurveBootstrapped } = useShellContext();
-  return <YieldCurveWorkbench onCurveBootstrapped={onCurveBootstrapped} />;
+  const {
+    bootstrappedUsdCurve,
+    bootstrappedEurCurve,
+    onCurveBootstrapped,
+  } = useShellContext();
+  return (
+    <YieldCurveWorkbench
+      bootstrappedUsdCurve={bootstrappedUsdCurve}
+      bootstrappedEurCurve={bootstrappedEurCurve}
+      onCurveBootstrapped={onCurveBootstrapped}
+    />
+  );
 };
 
 const BondsRoute: React.FC = () => {
-  const { bootstrappedCurve } = useShellContext();
-  return <BondWorkbench sharedCurve={bootstrappedCurve} />;
+  const { bootstrappedUsdCurve } = useShellContext();
+  return <BondWorkbench sharedCurve={bootstrappedUsdCurve} />;
 };
 
 const SwaptionsRoute: React.FC = () => {
-  const { bootstrappedCurve } = useShellContext();
-  return <SwaptionWorkbench sharedCurve={bootstrappedCurve} />;
+  const { bootstrappedUsdCurve } = useShellContext();
+  return <SwaptionWorkbench sharedCurve={bootstrappedUsdCurve} />;
 };
 
 const SofrCapFloorRoute: React.FC = () => {
-  const { bootstrappedCurve } = useShellContext();
-  return <SofrCapFloorWorkbench sharedCurve={bootstrappedCurve} />;
+  const { bootstrappedUsdCurve } = useShellContext();
+  return <SofrCapFloorWorkbench sharedCurve={bootstrappedUsdCurve} />;
 };
 
 const CdsRoute: React.FC = () => {
-  const { bootstrappedCurve } = useShellContext();
-  return <CdsWorkbench sharedCurve={bootstrappedCurve} />;
+  const { bootstrappedUsdCurve } = useShellContext();
+  return <CdsWorkbench sharedCurve={bootstrappedUsdCurve} />;
 };
 
 const EquityTrsRoute: React.FC = () => {
-  const { bootstrappedCurve } = useShellContext();
-  return <EquityTrsWorkbench sharedCurve={bootstrappedCurve} />;
+  const { bootstrappedUsdCurve } = useShellContext();
+  return <EquityTrsWorkbench sharedCurve={bootstrappedUsdCurve} />;
 };
 
 const XccyRoute: React.FC = () => {
-  const { bootstrappedCurve } = useShellContext();
-  return <XccyWorkbench sharedCurve={bootstrappedCurve} />;
+  const { bootstrappedUsdCurve, bootstrappedEurCurve } = useShellContext();
+  return (
+    <XccyWorkbench
+      sharedUsdCurve={bootstrappedUsdCurve}
+      sharedEurCurve={bootstrappedEurCurve}
+    />
+  );
 };
 
 const FxForwardRoute: React.FC = () => {
-  const { bootstrappedCurve } = useShellContext();
-  return <FxForwardWorkbench sharedCurve={bootstrappedCurve} />;
+  const { bootstrappedUsdCurve, bootstrappedEurCurve } = useShellContext();
+  return (
+    <FxForwardWorkbench
+      sharedUsdCurve={bootstrappedUsdCurve}
+      sharedEurCurve={bootstrappedEurCurve}
+    />
+  );
 };
 
 const FxSwapRoute: React.FC = () => {
-  const { bootstrappedCurve } = useShellContext();
-  return <FxSwapWorkbench sharedCurve={bootstrappedCurve} />;
+  const { bootstrappedUsdCurve, bootstrappedEurCurve } = useShellContext();
+  return (
+    <FxSwapWorkbench
+      sharedUsdCurve={bootstrappedUsdCurve}
+      sharedEurCurve={bootstrappedEurCurve}
+    />
+  );
 };
 
 const ConvertiblesRoute: React.FC = () => <ConvertibleCallableLab />;

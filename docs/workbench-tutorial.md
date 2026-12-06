@@ -8,34 +8,39 @@ You need **JDK 17**, **Maven**, and **Node.js**.
 
 From the repository root on Windows, run `start-jquant.bat`. It installs JQuanlib into the local Maven repository if needed, starts the Spring Boot backend on port 8080 and the Vite UI on port 5173, then opens [http://localhost:5173](http://localhost:5173). Swagger / OpenAPI is at [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html).
 
-The browser opens at the menu home (`/`). From there, or from the grouped header (Curves, Rates, Credit, Equity, FX, Labs), you can open a product. The overview below is the **Yield Curves** ticket after a USD SOFR OIS bootstrap; the current header and menu home are shown in the next section.
+The browser opens at the menu home (`/`). From there, or from the grouped header (Curves, Rates, Credit, Equity, FX, Labs), you can open a product. The overview below is the **Yield Curves** ticket after both the USD SOFR and EUR ESTR session curves have been bootstrapped; the current header and menu home are shown in the next section.
 
-![JQuant Workbench on the Yield Curves tab, with the USD SOFR OIS curve already bootstrapped](assets/workbench-tutorial/00-tabs-overview.png)
+![JQuant Workbench on Yield Curves, with USD SOFR and EUR ESTR session pills attached](assets/workbench-tutorial/00-tabs-overview.png)
 
-*Overview after a USD SOFR OIS bootstrap (evaluation date 2026-12-01). In this shot the reprice time is 41 ms · SOFR; the KPIs otherwise match the detailed results below.*
+*Overview after USD SOFR and EUR ESTR bootstraps (evaluation date 2026-12-01), with both session pills attached. In this shot the reprice time is 22 ms · SOFR; the USD KPIs otherwise match the detailed results below.*
 
 ## Menu home & navigation
 
-The menu home at `/` is a pricing-studio directory, not another tab row. Eleven workbenches are grouped by desk: **Curves** (Yield Curves); **Rates** (Fixed-Rate Bonds, Swaptions, SOFR Cap/Floor); **Credit** (CDS); **Equity** (Equity TRS); **FX** (XCCY, FX Forward, FX Swap); and **Labs** (Convertibles, Option Engine Lab). A click opens that product's route — for example `/fx/xccy` or `/fx/fx-swap`. The JQ brand in the header returns home. The grouped header nav switches pages without dropping the session USD SOFR curve, so a curve bootstrapped on Yield Curves stays attached when you move to the FX desk.
+The menu home at `/` is a pricing-studio directory, not another tab row. Eleven workbenches are grouped by desk: **Curves** (Yield Curves); **Rates** (Fixed-Rate Bonds, Swaptions, SOFR Cap/Floor); **Credit** (CDS); **Equity** (Equity TRS); **FX** (XCCY, FX Forward, FX Swap); and **Labs** (Convertibles, Option Engine Lab). A click opens that product's route — for example `/fx/xccy` or `/fx/fx-swap`. The JQ brand in the header returns home. The grouped header nav switches pages without dropping the session curves. Yield Curves publishes two slots — **USD SOFR** and **EUR ESTR** — and both stay attached when you move between desks. The FX tickets (XCCY, FX Forward, FX Swap) require both sessions, with matching as-of dates. The Rates, Credit, and Equity tickets bind the USD SOFR slot only.
 
 ![Menu home at /, with the six desks and the FX panel showing XCCY, FX Forward, and FX Swap](assets/workbench-tutorial/07-home-fx-desk-panel.png)
 
-*Menu home (`/`). The FX desk lists constant-notional or mark-to-market USD/EUR overnight basis (XCCY), the spot-starting FX Forward, and the near+far FX Swap.*
+*Menu home (`/`). The FX desk lists constant-notional or mark-to-market USD/EUR overnight basis (XCCY), the spot-starting FX Forward, and the near+far FX Swap. The subtitle now names both USD SOFR and EUR ESTR session curves; when a slot is attached, a matching chip appears in the home header.*
 
-![FX header dropdown on the FX Swap ticket, listing XCCY, FX Forward, and FX Swap](assets/workbench-tutorial/07b-fx-header-dropdown.png)
+![FX header dropdown on the menu home, listing XCCY, FX Forward, and FX Swap](assets/workbench-tutorial/07b-fx-header-dropdown.png)
 
-*The FX header menu on `/fx/fx-swap`. The active label reads FX · FX Swap; the same group also reaches `/fx/xccy` and `/fx/fx-forward`.*
+*The FX header menu, here opened on the menu home. It lists XCCY, FX Forward, and FX Swap, and reaches `/fx/xccy`, `/fx/fx-forward`, and `/fx/fx-swap`.*
 
 ## 1. Yield Curves
 
-1. Open the **Yield Curves** tab.
+Yield Curves holds two workbench session slots, shown as pills under the preset chips: **USD SOFR · as-of …** (cyan) or **USD SOFR · not attached**, and **EUR ESTR · as-of …** (emerald) or **EUR ESTR · not attached**. Bootstrap USD first, then EUR; a later EUR bootstrap does not wipe the USD slot. **GBP SONIA** still bootstraps and charts on this page, but it is chart-only for now — it does not attach a workbench session curve (a one-line note appears when the GBP preset is selected).
+
+1. Open **Yield Curves** (`/curves`).
 2. Select the **USD SOFR OIS** preset.
 3. Keep interpolation on **LogLinear DF**.
-4. Click **Bootstrap / Recalculate**.
+4. Click **Bootstrap / Recalculate**. The USD SOFR pill should read as-of the evaluation date (2026-12-01 in these shots); the EUR ESTR pill stays **not attached** until the next step.
+5. Select the **EUR ESTR OIS** preset, keep the same evaluation date and **LogLinear DF**, and click **Bootstrap / Recalculate** again. The USD SOFR pill remains; the EUR ESTR pill now shows the matching as-of.
+
+The USD SOFR results below are with both session slots attached (evaluation date 2026-12-01).
 
 ![USD SOFR OIS bootstrap results: zero, forward, and discount charts plus pillar nodes](assets/workbench-tutorial/01a-curve-results.png)
 
-*USD SOFR OIS, LogLinear DF, evaluation date 2026-12-01. Reprice / time in this shot: 3.2e-9 bp, 76 ms · SOFR.*
+*USD SOFR OIS, LogLinear DF, evaluation date 2026-12-01. Reprice / time in this shot: 3.2e-9 bp, 22 ms · SOFR.*
 
 Key results (from the shot above):
 
@@ -97,7 +102,7 @@ There are 10 annual **FIXED** vs **OVERNIGHT** cash flows through 2031-12-03:
 
 ## 3. Fixed-Rate Bonds
 
-Open **Rates · Fixed-Rate Bonds** (`/rates/bonds`). The ticket discounts on either the session **OIS curve** or a standalone **FLAT** yield. The walkthrough below keeps the FLAT preset; the OIS-mode subsection after it covers the curve-based IR01 strip and bucket table.
+Open **Rates · Fixed-Rate Bonds** (`/rates/bonds`). The ticket discounts on either the session **USD SOFR** OIS curve or a standalone **FLAT** yield. Bonds bind the USD session only; an EUR-only bootstrap does not attach here — that tightening is intentional, because this is a USD product on this workbench. The walkthrough below keeps the FLAT preset; the OIS-mode subsection after it covers the curve-based IR01 strip and bucket table.
 
 ### Flat discount (US Treasury 5Y)
 
@@ -145,7 +150,7 @@ The cash-flow schedule has 11 flows, from 2025-07-15 through the 2030-01-15 rede
 
 ### OIS curve mode
 
-1. Bootstrap the **USD SOFR OIS** session curve on Yield Curves (evaluation date 2026-12-01 in these shots).
+1. Bootstrap the **USD SOFR OIS** session curve on Yield Curves (evaluation date 2026-12-01 in these shots). This ticket does not use the EUR ESTR session.
 2. Open **Rates · Fixed-Rate Bonds** (`/rates/bonds`) and switch mode to **OIS curve**.
 3. Keep a demo fixed-rate bond on the ticket (face 1,000,000) and click **Price & Analyze Bond**.
 
@@ -163,13 +168,13 @@ Each row is the settlement-value change from a triangular continuous-zero bump a
 
 ## European Swaptions
 
-Open **Rates · Swaptions** (`/rates/swaptions`) after a USD SOFR session curve is attached. Load a demo European swaption preset (ATM matrix or constant vol as offered on the ticket) and click **Price & Analyze**.
+Open **Rates · Swaptions** (`/rates/swaptions`) after a USD SOFR session curve is attached. Swaptions bind the USD session only; an EUR-only bootstrap does not attach here. Load a demo European swaption preset (ATM matrix or constant vol as offered on the ticket) and click **Price & Analyze**.
 
 The result strip includes **IR01 · per 1bp**: NPV change after a continuous +1bp zero spread on the discount/forecast curve used by the engine. Under it, **Bucketed IR01 · per 1bp** shows the same twelve tenors as the bond OIS table (`1M` … `30Y`), each a triangular key-rate bump. No separate official QuantLib risk document is implied; these are workbench sensitivities on the demo ticket.
 
 ## SOFR Cap/Floor
 
-Open **Rates · SOFR Cap/Floor** (`/rates/sofr-capfloor`) with the session USD SOFR curve attached. Load the demo notional / tenor / flat vol as offered, keep Cap or Floor and the chosen side, then click **Price & Analyze**.
+Open **Rates · SOFR Cap/Floor** (`/rates/sofr-capfloor`) with the session USD SOFR curve attached. This ticket binds the USD session only; an EUR-only bootstrap does not attach here. Load the demo notional / tenor / flat vol as offered, keep Cap or Floor and the chosen side, then click **Price & Analyze**.
 
 **IR01 · per 1bp** is the change in **signed NPV** after a continuous +1bp zero spread (the same sign convention as the headline NPV, including Sell). **Bucketed IR01 · per 1bp** uses the twelve-tenor key-rate grid on that signed NPV. Optional screenshot slot:
 
@@ -179,9 +184,11 @@ Open **Rates · SOFR Cap/Floor** (`/rates/sofr-capfloor`) with the session USD S
 
 ## CDS
 
-Open **Credit · CDS** (`/credit/cds`) after a USD SOFR session curve is attached. The demo loads an illustrative USD senior par-spread pillar set (not live). Price & Analyze requires a valid pillar set; there is no silent flat-hazard fallback.
+Open **Credit · CDS** (`/credit/cds`) after a USD SOFR session curve is attached. CDS binds the USD session only; an EUR-only bootstrap does not attach here. The demo loads an illustrative USD senior par-spread pillar set (not live). Price & Analyze requires a valid pillar set; there is no silent flat-hazard fallback.
 
 The risk hero is **CS01 · par-spread bump**: every par-spread pillar is shifted +1bp and the same ticket is repriced. Buy protection and sell protection flip the CS01 sign with the NPV convention. CDS does **not** expose IR01 or a bucketed IR01 table on this workbench.
+
+**Equity · Equity TRS** (`/equity/equity-trs`) likewise binds the USD SOFR session only. An EUR-only bootstrap leaves that ticket empty until a USD SOFR session is attached.
 
 ## 4. Convertibles
 
@@ -256,7 +263,7 @@ The lower charts show option value versus intrinsic payoff and the delta profile
 
 ## 6. XCCY basis (constant + MtM)
 
-Open **FX · XCCY** (`/fx/xccy`) after the session USD SOFR curve has been bootstrapped on Yield Curves (evaluation date 2026-12-01 in these shots). The ticket is a USD/EUR overnight basis swap. The EUR curve is a standalone ESTR OIS demo, not a cross-currency implied discount. FX spot and basis are illustrative demo levels, not a live feed. Attach a USD SOFR session curve before analyzing; there is no silent flat-discount or FX = 1 fallback.
+Open **FX · XCCY** (`/fx/xccy`) after both session curves have been bootstrapped on Yield Curves: **USD SOFR** and **EUR ESTR**, with the same as-of date (2026-12-01 in these shots). The ticket is a USD/EUR overnight basis swap. The EUR curve is the session EUR ESTR OIS, not a ticket-local pillar set and not a cross-currency implied discount. FX spot and basis are illustrative demo levels, not a live feed. Price & Analyze stays disabled — and is a muted slate button, not a live teal CTA — until both sessions are attached and their as-of dates match. An empty EUR slot or an as-of mismatch disables Price the same way a missing USD session does; the banners point back to Yield Curves. There is no silent flat-discount, ticket-local EUR pillar, or FX = 1 fallback. Presets load ticket terms (FX, notionals, tenor, and basis) but do not copy EUR quotes.
 
 The mode control at the top of the ticket is **Constant notional** (the default) or **Mark-to-market**. Switching mode clears the previous result and does not auto-fire. The demo preset leaves the ticket in constant-notional mode and does not auto-fire. There is no control for which leg resets.
 
@@ -268,7 +275,7 @@ The mode control at the top of the ticket is **Constant notional** (the default)
 
 ![USD/EUR constant-notional XCCY results: NPV, fair EUR basis, fair USD spread, and engine Discounting](assets/workbench-tutorial/10-xccy-constant-notional.png)
 
-*Constant-notional USD/EUR overnight basis, session as-of 2026-12-01. Engine / time in this shot: Discounting, 13.6 ms. Notionals USD 10,000,000 / EUR 9,090,909.09.*
+*Constant-notional USD/EUR overnight basis, session as-of 2026-12-01. Engine / time in this shot: Discounting, 50.7 ms. Notionals USD 10,000,000 / EUR 9,090,909.09.*
 
 Key results (from the shot above):
 
@@ -285,7 +292,7 @@ The same Price click also fills three risk heroes and a dual-currency bucket tab
 | Risk hero | Meaning |
 | --- | --- |
 | **USD IR01 · per 1bp** | USD NPV change after continuous +1bp zero on the session USD SOFR curve |
-| **EUR IR01 · per 1bp** | USD NPV change after continuous +1bp zero on the EUR ESTR demo curve |
+| **EUR IR01 · per 1bp** | USD NPV change after continuous +1bp zero on the session EUR ESTR curve |
 | **FX delta · per 1%** | USD NPV change after a +1% relative bump of the quoted USD-per-EUR spot |
 
 **Bucketed IR01 · per 1bp** lists the twelve key-rate tenors (`1M`, `3M`, `6M`, `1Y`, `2Y`, `3Y`, `5Y`, `7Y`, `10Y`, `15Y`, `20Y`, `30Y`) with columns **Tenor**, **USD IR01**, and **EUR IR01** (triangular continuous-zero bumps, one currency at a time).
@@ -300,7 +307,7 @@ On the same ticket, switch **Mode** to **Mark-to-market**. That clears the previ
 
 ![USD/EUR mark-to-market XCCY results on the default ticket: NPV, fair spreads, engine Discounting MtM, and notionals](assets/workbench-tutorial/11-xccy-mtm-default-notionals.png)
 
-*Default mark-to-market ticket, first-click Price, session as-of 2026-12-01. Engine / time in this shot: Discounting MtM, 3.8 ms. Notionals USD 10,000,000.00 / EUR 9,090,909.09.*
+*Default mark-to-market ticket, first-click Price, session as-of 2026-12-01. Engine / time in this shot: Discounting MtM, 72.4 ms. Notionals USD 10,000,000.00 / EUR 9,090,909.09.*
 
 Key results (from the shot above):
 
@@ -322,25 +329,25 @@ The **FX Resets** panel lists 20 projected resets on the USD domestic leg (FX in
 
 ## 7. FX Forward
 
-**FX · FX Forward** (`/fx/fx-forward`) is the spot-starting USD/EUR outright forward on the same FX desk. It uses the session USD SOFR curve and a standalone EUR ESTR demo, with a demo spot of 1.10 USD per EUR (not live). Price & Analyze is disabled until a USD SOFR session curve is attached; a blocked Price button is a muted slate control, not a live teal CTA. For a near+far package of two official forwards, use the FX Swap ticket in the next section.
+**FX · FX Forward** (`/fx/fx-forward`) is the spot-starting USD/EUR outright forward on the same FX desk. It uses the session USD SOFR and session EUR ESTR curves, with a demo spot of 1.10 USD per EUR (not live). Bootstrap both curves on Yield Curves, with matching as-of dates, before Price. Price & Analyze is disabled until both sessions are attached and their as-of dates match; an empty EUR slot or an as-of mismatch disables Price the same way a missing USD session does, and the banners point back to Yield Curves. A blocked Price button is a muted slate control, not a live teal CTA. Presets load ticket terms but not EUR quotes; there is no ticket-local EUR pillar editor. For a near+far package of two official forwards, use the FX Swap ticket in the next section.
 
 After a successful Price, the ticket shows **FX delta · per 1%**: the USD NPV change from a +1% relative bump of the quoted USD-per-EUR spot (contracted rate held). There is no IR01 hero and no bucketed IR01 table on FX Forward in this workbench.
 
 ## 8. FX Swap
 
-Open **FX · FX Swap** (`/fx/fx-swap`). The ticket is a spot-starting USD/EUR FX swap: a near official `FxForward` plus a far official `FxForward` (opposite sides, typically the same EUR source notional). The near date is the rolled T+2 spot date; the far date is spot + tenor. Quotes are demo levels, not live FX. The EUR curve is a standalone ESTR OIS demo.
+Open **FX · FX Swap** (`/fx/fx-swap`). The ticket is a spot-starting USD/EUR FX swap: a near official `FxForward` plus a far official `FxForward` (opposite sides, typically the same EUR source notional). The near date is the rolled T+2 spot date; the far date is spot + tenor. Quotes are demo levels, not live FX. Discounting uses the session USD SOFR and session EUR ESTR curves; there is no ticket-local EUR pillar editor.
 
-A session USD SOFR curve is required. Until one is bootstrapped on Yield Curves, Price & Analyze stays disabled and is visually a muted slate button (not a faded teal CTA):
+Both session curves are required, with matching as-of dates. Until both are bootstrapped on Yield Curves, or if the as-of dates differ, Price & Analyze stays disabled and is visually a muted slate button (not a faded teal CTA). An empty EUR slot or an as-of mismatch disables Price the same way a missing USD session does; the banners point back to Yield Curves. Presets load ticket terms but not EUR quotes:
 
 ![FX Swap ticket with no session curve: session-required banner and muted Price & Analyze button](assets/workbench-tutorial/08-fx-swap-no-session-curve.png)
 
-*FX Swap at `/fx/fx-swap` with no bootstrapped session curve. Pricing is disabled; there is no silent flat-discount or FX = 1 fallback.*
+*FX Swap at `/fx/fx-swap` with no bootstrapped session curves. Pricing is disabled until both USD SOFR and EUR ESTR are attached with matching as-of; there is no silent flat-discount, ticket-local EUR pillar, or FX = 1 fallback.*
 
 ![Close-up of the muted slate Price & Analyze FX Swap button when no session curve is attached](assets/workbench-tutorial/08b-fx-swap-muted-price.png)
 
 *The disabled Price & Analyze control is a muted slate fill, so it is visually distinct from the live cyan/emerald CTA.*
 
-After bootstrapping the USD SOFR session curve (as-of 2026-12-01) and clicking **Price & Analyze FX Swap** on the demo ticket (10,000,000 EUR, near outright 1.10, far points 0, 3M, Buy EUR near / Sell EUR far):
+After bootstrapping both the USD SOFR and EUR ESTR session curves (as-of 2026-12-01) and clicking **Price & Analyze FX Swap** on the demo ticket (10,000,000 EUR, near outright 1.10, far points 0, 3M, Buy EUR near / Sell EUR far):
 
 ![FX Swap results after the session curve is attached: NPV, fair swap points, contracted points, and fair near/far](assets/workbench-tutorial/09-fx-swap-results-heroes.png)
 

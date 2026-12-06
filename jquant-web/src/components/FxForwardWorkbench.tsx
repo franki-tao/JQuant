@@ -11,46 +11,11 @@ import type {
 
 const TENORS = ['1W', '1M', '2M', '3M', '6M', '9M', '1Y', '2Y'];
 
-const ESTR_TENORS = [
-  '1M',
-  '2M',
-  '3M',
-  '6M',
-  '9M',
-  '1Y',
-  '18M',
-  '2Y',
-  '3Y',
-  '4Y',
-  '5Y',
-  '7Y',
-  '10Y',
-  '12Y',
-  '15Y',
-  '20Y',
-  '25Y',
-  '30Y',
-];
-
-/**
- * Illustrative standalone ESTR OIS demo pillars, identical to the service's
- * `usd-eur-fx-forward-demo` preset and the Yield Curves `eur-estr` quotes.
- * These are editable demo levels, not a cross-currency implied discount
- * curve and not live market data.
- */
-const DEMO_ESTR_RATES = [
-  0.0205, 0.0204, 0.0202, 0.0198, 0.0195, 0.0194, 0.0196, 0.0199, 0.0208,
-  0.0216, 0.0223, 0.0235, 0.0248, 0.0255, 0.0262, 0.0268, 0.0266, 0.0262,
-];
-
 const DEFAULT_FX_SPOT = 1.1;
 const DEFAULT_FX_SPOT_TEXT = '1.10';
 const DEFAULT_CONTRACTED_FORWARD = 1.1;
 const DEFAULT_CONTRACTED_FORWARD_TEXT = '1.10';
 const DEFAULT_USD_NOTIONAL = 10_000_000;
-
-const rateToPercentText = (rate: number) =>
-  String(Number((rate * 100).toFixed(6)));
 
 const INTERP_LABEL: Record<string, string> = {
   LOG_LINEAR_DISCOUNT: 'LogLinear DF',
@@ -61,49 +26,20 @@ const INTERP_LABEL: Record<string, string> = {
 const interpLabel = (interpolation: string) =>
   INTERP_LABEL[interpolation] ?? interpolation;
 
-interface FxForwardPillarInput {
-  tenor: string;
-  /** Percent in the UI; sent as a decimal. */
-  ratePctText: string;
-}
-
-const DEMO_ESTR_PILLARS: FxForwardPillarInput[] = ESTR_TENORS.map(
-  (tenor, index) => ({
-    tenor,
-    ratePctText: rateToPercentText(DEMO_ESTR_RATES[index]),
-  })
-);
-
 const parsePositive = (text: string): number | null => {
   if (text.trim() === '') return null;
   const parsed = Number(text);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 };
 
-const parseFiniteNumber = (text: string): number | null => {
-  if (text.trim() === '') return null;
-  const parsed = Number(text);
-  return Number.isFinite(parsed) ? parsed : null;
-};
-
-/** ESTR demo rate in percent; the service accepts (-5%, 30%) as decimals. */
-const pillarRateDecimal = (text: string): number | null => {
-  const percent = parseFiniteNumber(text);
-  if (percent == null || percent <= -5 || percent >= 30) return null;
-  return percent / 100;
-};
-
-const pillarsValid = (pillars: FxForwardPillarInput[]): boolean =>
-  pillars.length === ESTR_TENORS.length &&
-  pillars.every(
-    (pillar, index) =>
-      pillar.tenor === ESTR_TENORS[index] &&
-      pillarRateDecimal(pillar.ratePctText) != null
-  );
 
 const isUsdSofrCurve = (curve: OisBootstrapRequest): boolean =>
   curve.currency.trim().toUpperCase() === 'USD' &&
   curve.overnightIndex.trim().toUpperCase() === 'SOFR';
+
+const isEurEstrCurve = (curve: OisBootstrapRequest): boolean =>
+  curve.currency.trim().toUpperCase() === 'EUR' &&
+  curve.overnightIndex.trim().toUpperCase() === 'ESTR';
 
 const fmtMoney = (n: number) =>
   n.toLocaleString('en-US', {
@@ -130,7 +66,6 @@ const fxConventionLabel = (convention: string) =>
   convention === 'DOMESTIC_PER_FOREIGN' ? 'USD per EUR' : convention;
 
 interface FxForwardForm {
-  pillars: FxForwardPillarInput[];
   /** Required positive USD per EUR. Demo value only; never silently 1. */
   fxSpotText: string;
   /** Required positive contracted outright in USD per EUR. */
@@ -144,7 +79,6 @@ interface FxForwardForm {
 }
 
 const defaultForm = (): FxForwardForm => ({
-  pillars: DEMO_ESTR_PILLARS.map((pillar) => ({ ...pillar })),
   fxSpotText: DEFAULT_FX_SPOT_TEXT,
   contractedForwardText: DEFAULT_CONTRACTED_FORWARD_TEXT,
   usdNotional: DEFAULT_USD_NOTIONAL,
@@ -158,11 +92,12 @@ const defaultForm = (): FxForwardForm => ({
 
 interface FxForwardWorkbenchProps {
   /**
-   * The exact OisBootstrapRequest of the last successful bootstrap on the
-   * Yield Curves tab. The FX Forward tab never bootstraps and never falls
-   * back to a flat discount curve or an FX of 1.
+   * USD SOFR and EUR ESTR session curves from Yield Curves. This tab never
+   * bootstraps, never edits EUR pillars, and never falls back to a flat
+   * discount curve or an FX of 1.
    */
-  sharedCurve: OisBootstrapRequest | null;
+  sharedUsdCurve: OisBootstrapRequest | null;
+  sharedEurCurve: OisBootstrapRequest | null;
 }
 
 const DeliveryTable: React.FC<{
@@ -221,7 +156,8 @@ const DeliveryTable: React.FC<{
 );
 
 export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
-  sharedCurve,
+  sharedUsdCurve,
+  sharedEurCurve,
 }) => {
   const [presets, setPresets] = useState<FxForwardPreset[]>([]);
   const [form, setForm] = useState<FxForwardForm>(defaultForm);
@@ -231,21 +167,24 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
   const initialRunStarted = useRef(false);
 
   /**
-   * Builds the single POST body. Returns null while the USD SOFR session
-   * curve, the 18 EUR ESTR pillars, FX spot, contracted outright, notionals
-   * or tenor are incomplete. The value date is omitted on purpose: the
-   * service locks spot to T+2 and applies spot + tenor.
+   * Builds the single POST body. Returns null while the USD SOFR session,
+   * the EUR ESTR session (matching as-of), FX spot, contracted outright,
+   * notionals or tenor are incomplete. The value date is omitted on purpose:
+   * the service locks spot to T+2 and applies spot + tenor. The EUR session
+   * object is sent as-is — never rewrite its evaluation date.
    */
   const buildPayload = (
     ticket: FxForwardForm,
-    curve: OisBootstrapRequest | null
+    usdCurve: OisBootstrapRequest | null,
+    eurCurve: OisBootstrapRequest | null
   ): FxForwardRequest | null => {
-    if (!curve || !isUsdSofrCurve(curve)) return null;
+    if (!usdCurve || !isUsdSofrCurve(usdCurve)) return null;
+    if (!eurCurve || !isEurEstrCurve(eurCurve)) return null;
+    if (usdCurve.evaluationDate !== eurCurve.evaluationDate) return null;
     if (!Number.isFinite(ticket.usdNotional) || ticket.usdNotional <= 0) {
       return null;
     }
     if (!TENORS.includes(ticket.tenor)) return null;
-    if (!pillarsValid(ticket.pillars)) return null;
 
     const fxSpot = parsePositive(ticket.fxSpotText);
     const contractedForward = parsePositive(ticket.contractedForwardText);
@@ -254,24 +193,10 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
       return null;
     }
 
-    const quotes: { tenor: string; rate: number }[] = [];
-    for (const pillar of ticket.pillars) {
-      const rate = pillarRateDecimal(pillar.ratePctText);
-      if (rate == null) return null;
-      quotes.push({ tenor: pillar.tenor, rate });
-    }
-
     return {
-      evaluationDate: curve.evaluationDate,
-      usdCurve: curve,
-      eurCurve: {
-        evaluationDate: curve.evaluationDate,
-        currency: 'EUR',
-        overnightIndex: 'ESTR',
-        interpolation: 'LOG_LINEAR_DISCOUNT',
-        settlementDays: 2,
-        quotes,
-      },
+      evaluationDate: usdCurve.evaluationDate,
+      usdCurve,
+      eurCurve,
       fxSpot,
       fxQuoteConvention: 'DOMESTIC_PER_FOREIGN',
       side: ticket.side,
@@ -297,7 +222,7 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
   };
 
   const analyzeCurrent = () => {
-    const payload = buildPayload(form, sharedCurve);
+    const payload = buildPayload(form, sharedUsdCurve, sharedEurCurve);
     if (!payload) return;
     void runAnalysis(payload);
   };
@@ -310,19 +235,10 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
     // later visit is a fresh mount and may auto-analyze once.
     if (initialRunStarted.current) return;
     initialRunStarted.current = true;
-    const payload = buildPayload(defaultForm(), sharedCurve);
+    const payload = buildPayload(defaultForm(), sharedUsdCurve, sharedEurCurve);
     if (payload) void runAnalysis(payload);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const updatePillarRate = (index: number, value: string) => {
-    setForm((prev) => ({
-      ...prev,
-      pillars: prev.pillars.map((pillar, i) =>
-        i === index ? { ...pillar, ratePctText: value } : pillar
-      ),
-    }));
-  };
 
   // USD notional and contracted outright keep EUR in sync until the user
   // edits EUR itself. FX spot is deliberately not part of this link.
@@ -382,9 +298,10 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
   };
 
   /**
-   * The demo preset loads EUR pillars, FX, contracted outright, USD notional
-   * and tenor only. It keeps the session curve and the user's side, resets
-   * EUR to USD / contracted, clears the override flag and never fires a
+   * The demo preset loads FX, contracted outright, USD notional and tenor
+   * only. It never copies EUR quotes into ticket state — the EUR ESTR
+   * session from Yield Curves is the single source of truth. Keeps the
+   * user's side, resets EUR notional to USD / contracted and never fires a
    * request.
    */
   const applyPreset = (preset: FxForwardPreset) => {
@@ -407,21 +324,9 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
       request.usdNotional > 0
         ? request.usdNotional
         : DEFAULT_USD_NOTIONAL;
-    const presetQuotes = request.eurCurve?.quotes ?? [];
 
     setForm((prev) => ({
       ...prev,
-      pillars: ESTR_TENORS.map((tenor) => {
-        const quote = presetQuotes.find((q) => q.tenor === tenor);
-        const existing = prev.pillars.find((p) => p.tenor === tenor);
-        return {
-          tenor,
-          ratePctText:
-            quote != null
-              ? rateToPercentText(quote.rate)
-              : existing?.ratePctText ?? '',
-        };
-      }),
       fxSpotText: fxSpot.toFixed(2),
       contractedForwardText: contractedForward.toFixed(2),
       usdNotional,
@@ -438,9 +343,18 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
     setError(null);
   };
 
-  const curveMissing = !sharedCurve;
-  const curveMismatch = sharedCurve != null && !isUsdSofrCurve(sharedCurve);
-  const pillarsOk = pillarsValid(form.pillars);
+  const usdMissing = !sharedUsdCurve;
+  const usdMismatch =
+    sharedUsdCurve != null && !isUsdSofrCurve(sharedUsdCurve);
+  const eurMissing = !sharedEurCurve;
+  const eurMismatch =
+    sharedEurCurve != null && !isEurEstrCurve(sharedEurCurve);
+  const eurDateMismatch =
+    sharedUsdCurve != null &&
+    sharedEurCurve != null &&
+    isUsdSofrCurve(sharedUsdCurve) &&
+    isEurEstrCurve(sharedEurCurve) &&
+    sharedUsdCurve.evaluationDate !== sharedEurCurve.evaluationDate;
   const fxSpot = parsePositive(form.fxSpotText);
   const contractedForward = parsePositive(form.contractedForwardText);
   const eurNotional = parsePositive(form.eurNotionalText);
@@ -449,21 +363,20 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
   const tenorOk = TENORS.includes(form.tenor);
 
   const canPrice =
-    !curveMissing &&
-    !curveMismatch &&
-    pillarsOk &&
+    !usdMissing &&
+    !usdMismatch &&
+    !eurMissing &&
+    !eurMismatch &&
+    !eurDateMismatch &&
     fxSpot != null &&
     contractedForward != null &&
-    usdNotionalOk &&
     eurNotional != null &&
+    usdNotionalOk &&
     tenorOk;
 
   const missingInputs = [
-    !pillarsOk ? '18 valid EUR ESTR pillars' : null,
     fxSpot == null ? 'a positive USD per EUR FX spot' : null,
-    contractedForward == null
-      ? 'a positive USD per EUR contracted outright'
-      : null,
+    contractedForward == null ? 'a positive contracted outright' : null,
     !usdNotionalOk || eurNotional == null
       ? 'positive USD and EUR notionals'
       : null,
@@ -475,15 +388,15 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
   const fxSummary = result?.fx ?? null;
 
   const usdCurrency =
-    usdSummary?.currency ?? sharedCurve?.currency ?? 'USD';
+    usdSummary?.currency ?? sharedUsdCurve?.currency ?? 'USD';
   const usdIndex =
-    usdSummary?.overnightIndex ?? sharedCurve?.overnightIndex ?? 'SOFR';
+    usdSummary?.overnightIndex ?? sharedUsdCurve?.overnightIndex ?? 'SOFR';
   const usdInterpolation =
     usdSummary?.interpolation ??
-    sharedCurve?.interpolation ??
+    sharedUsdCurve?.interpolation ??
     'LOG_LINEAR_DISCOUNT';
   const usdAsOf =
-    usdSummary?.evaluationDate ?? sharedCurve?.evaluationDate ?? '—';
+    usdSummary?.evaluationDate ?? sharedUsdCurve?.evaluationDate ?? '—';
   const usdCurveEnd = usdSummary?.curveEnd ?? '—';
   const usdSource = usdSummary
     ? curveSourceLabel(usdSummary.curveReused)
@@ -494,7 +407,7 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
   const eurInterpolation =
     eurSummary?.interpolation ?? 'LOG_LINEAR_DISCOUNT';
   const eurAsOf =
-    eurSummary?.evaluationDate ?? sharedCurve?.evaluationDate ?? '—';
+    eurSummary?.evaluationDate ?? sharedEurCurve?.evaluationDate ?? '—';
   const eurCurveEnd = eurSummary?.curveEnd ?? '—';
   const eurSource = eurSummary
     ? curveSourceLabel(eurSummary.curveReused)
@@ -511,7 +424,7 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
 
   return (
     <div className="workbench-grid fx-forward-grid">
-      {/* Left: session USD SOFR, EUR ESTR demo pillars, FX and ticket terms */}
+      {/* Left: session USD SOFR + EUR ESTR, FX and ticket terms */}
       <aside className="panel form-panel">
         <div className="panel-title-row">
           <h2>USD / EUR FX Forward</h2>
@@ -523,31 +436,31 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
             <span className="source-label">Session OIS (required)</span>
             <span className="pill">USD SOFR book curve</span>
           </div>
-          {sharedCurve ? (
+          {sharedUsdCurve && isUsdSofrCurve(sharedUsdCurve) ? (
             <p className="source-note">
               <span className="mono">
-                {sharedCurve.currency} {sharedCurve.overnightIndex}
+                {sharedUsdCurve.currency} {sharedUsdCurve.overnightIndex}
               </span>{' '}
-              · as of <span className="mono">{sharedCurve.evaluationDate}</span> · used
-              to discount the USD delivery leg. Attached from the last successful
+              · session · as of{' '}
+              <span className="mono">{sharedUsdCurve.evaluationDate}</span> · used to
+              discount the USD delivery leg. Attached from the last successful USD
               bootstrap in <strong>Yield Curves</strong>.
             </p>
           ) : (
             <p className="source-note warn">
-              No bootstrapped curve in this session. Open <strong>Yield Curves</strong> and
-              bootstrap the <span className="mono">USD SOFR</span> preset. This tab never
-              falls back to a flat discount curve or an FX of 1.
+              No USD SOFR session curve. Open <strong>Yield Curves</strong> and bootstrap
+              the <span className="mono">USD SOFR</span> preset. This tab never falls back
+              to a flat discount curve or an FX of 1.
             </p>
           )}
-          {curveMismatch && sharedCurve && (
+          {usdMismatch && sharedUsdCurve && (
             <p className="source-note warn">
-              The attached curve is{' '}
+              The USD slot holds{' '}
               <span className="mono">
-                {sharedCurve.currency} {sharedCurve.overnightIndex}
+                {sharedUsdCurve.currency} {sharedUsdCurve.overnightIndex}
               </span>
-              . FX Forward is locked to a <span className="mono">USD SOFR</span> session
-              curve versus a <span className="mono">EUR ESTR</span> standalone demo.
-              Switch the Yield Curves preset to USD SOFR; pricing is disabled.
+              . FX Forward is locked to <span className="mono">USD SOFR</span>; pricing is
+              disabled.
             </p>
           )}
         </div>
@@ -560,7 +473,7 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
                   key={preset.id}
                   type="button"
                   className="preset-chip"
-                  title={`${preset.description} · loads demo EUR pillars, FX, contracted outright, notionals and tenor; keeps your side`}
+                  title={`${preset.description} · loads FX, contracted outright, notionals and tenor; keeps your side; does not copy EUR quotes — attach EUR ESTR on Yield Curves`}
                   aria-label={`${preset.name}: ${preset.description}`}
                   onClick={() => applyPreset(preset)}
                 >
@@ -584,45 +497,41 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
           <div className="discount-source">
             <div className="source-heading">
               <span className="source-label">Foreign EUR ESTR OIS (required)</span>
-              <span className="pill">Standalone demo</span>
+              <span className="pill">Session</span>
             </div>
-            <p className="source-note">
-              Editable EUR ESTR OIS quote grid in percent. This is a standalone ESTR OIS
-              demo curve, <strong>not</strong> a cross-currency implied discount curve.
-              It is not live market data.
-            </p>
-            <div className="quote-table-wrap fx-forward-pillar-wrap">
-              <table className="data-table quote-table">
-                <thead>
-                  <tr>
-                    <th>Tenor</th>
-                    <th>ESTR OIS %</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {form.pillars.map((pillar, index) => (
-                    <tr key={pillar.tenor}>
-                      <td className="mono">{pillar.tenor}</td>
-                      <td>
-                        <input
-                          type="number"
-                          step="0.0001"
-                          value={pillar.ratePctText}
-                          onChange={(e) =>
-                            updatePillarRate(index, e.target.value)
-                          }
-                          aria-label={`${pillar.tenor} ESTR OIS rate percent`}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="source-note source-footnote">
-              Blank or out-of-range pillars disable pricing. The EUR curve always uses
-              the session as-of date and the service's joint schedule.
-            </p>
+            {sharedEurCurve && isEurEstrCurve(sharedEurCurve) ? (
+              <p className="source-note">
+                <span className="mono">EUR ESTR</span> · session · as of{' '}
+                <span className="mono">{sharedEurCurve.evaluationDate}</span> · attached
+                from the last successful EUR bootstrap in <strong>Yield Curves</strong>.
+                Not a cross-currency implied discount curve.
+              </p>
+            ) : (
+              <p className="source-note warn">
+                No EUR ESTR session curve. Open <strong>Yield Curves</strong>, load the{' '}
+                <span className="mono">EUR ESTR OIS</span> chip and Bootstrap. This ticket
+                does not keep local EUR pillars.
+              </p>
+            )}
+            {eurMismatch && sharedEurCurve && (
+              <p className="source-note warn">
+                The EUR slot holds{' '}
+                <span className="mono">
+                  {sharedEurCurve.currency} {sharedEurCurve.overnightIndex}
+                </span>
+                . FX Forward requires <span className="mono">EUR ESTR</span>; pricing is
+                disabled.
+              </p>
+            )}
+            {eurDateMismatch && sharedUsdCurve && sharedEurCurve && (
+              <p className="source-note warn">
+                Re-bootstrap EUR ESTR on Yield Curves at as-of{' '}
+                <span className="mono">{sharedUsdCurve.evaluationDate}</span>. The EUR
+                session as-of is{' '}
+                <span className="mono">{sharedEurCurve.evaluationDate}</span>; this
+                client will not rewrite it.
+              </p>
+            )}
           </div>
 
           <div className="field-grid-3">
@@ -630,7 +539,7 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
               <span>Evaluation (session as-of)</span>
               <input
                 type="date"
-                value={sharedCurve?.evaluationDate ?? ''}
+                value={sharedUsdCurve?.evaluationDate ?? ''}
                 disabled
                 readOnly
               />
@@ -771,21 +680,46 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
           </button>
         </form>
 
-        {curveMissing && (
+        {usdMissing && (
           <p className="form-note source-footnote">
             Price &amp; Analyze is disabled until a USD SOFR curve is bootstrapped in the
             Yield Curves tab. There is no silent flat-discount fallback.
           </p>
         )}
 
-        {!curveMissing && curveMismatch && (
+        {!usdMissing && usdMismatch && (
           <p className="form-note source-footnote">
             Price &amp; Analyze is disabled for a non-USD SOFR session curve. The service
             would reject this pair with HTTP 400.
           </p>
         )}
 
-        {!curveMissing && !curveMismatch && missingInputs.length > 0 && (
+        {!usdMissing && !usdMismatch && eurMissing && (
+          <p className="form-note source-footnote">
+            Price &amp; Analyze is disabled until an EUR ESTR curve is bootstrapped in Yield
+            Curves.
+          </p>
+        )}
+
+        {!usdMissing && !usdMismatch && !eurMissing && eurMismatch && (
+          <p className="form-note source-footnote">
+            Price &amp; Analyze is disabled for a non-EUR ESTR foreign session curve.
+          </p>
+        )}
+
+        {!usdMissing && !usdMismatch && !eurMissing && !eurMismatch && eurDateMismatch && (
+          <p className="form-note source-footnote">
+            Price &amp; Analyze is disabled until EUR ESTR is re-bootstrapped at as-of{' '}
+            <span className="mono">{sharedUsdCurve?.evaluationDate}</span>.
+          </p>
+        )}
+
+        {!usdMissing &&
+          !usdMismatch &&
+          !eurMissing &&
+          !eurMismatch &&
+          !eurDateMismatch &&
+          missingInputs.length > 0 && (
           <p className="form-note source-footnote">
             Price &amp; Analyze is disabled until the ticket is complete:{' '}
             {missingInputs.join(', ')}.
@@ -797,7 +731,7 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
 
       {/* Right: provenance, hero forwards, book NPV, deliveries */}
       <section className="results-column">
-        {sharedCurve && (
+        {sharedUsdCurve && (
           <>
             <div className="provenance-bar">
               <div className="prov-item">
@@ -879,31 +813,31 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
           </>
         )}
 
-        {curveMissing && (
+        {usdMissing && (
           <div className="panel empty-state">
-            <div className="empty-kicker">Session curve required</div>
-            <h3>No bootstrapped OIS curve in this session</h3>
+            <div className="empty-kicker">USD session required</div>
+            <h3>No USD SOFR session curve</h3>
             <p>
               Open the <strong>Yield Curves</strong> tab and bootstrap the{' '}
-              <span className="mono">USD SOFR</span> preset. The last successful bootstrap
-              is attached here automatically as the USD book curve.
+              <span className="mono">USD SOFR</span> preset. The last successful USD
+              bootstrap is attached here as the book curve.
             </p>
             <p className="muted">
-              The EUR ESTR curve stays a separate standalone demo OIS curve. There is no
-              flat-discount, flat-foreign-curve or FX = 1 fallback.
+              FX desks also need an EUR ESTR session from Yield Curves. There is no
+              flat-discount, ticket-local EUR pillar or FX = 1 fallback.
             </p>
           </div>
         )}
 
-        {!curveMissing && curveMismatch && (
+        {!usdMissing && usdMismatch && (
           <div className="panel empty-state">
             <div className="empty-kicker">USD SOFR required</div>
-            <h3>The attached session curve is not USD SOFR</h3>
+            <h3>The USD session curve is not USD SOFR</h3>
             <p>
               This ticket is locked to a <span className="mono">USD SOFR</span> book
               curve. The attached curve is{' '}
               <span className="mono">
-                {sharedCurve?.currency} {sharedCurve?.overnightIndex}
+                {sharedUsdCurve?.currency} {sharedUsdCurve?.overnightIndex}
               </span>
               .
             </p>
@@ -914,20 +848,78 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
           </div>
         )}
 
-        {!curveMissing && !curveMismatch && missingInputs.length > 0 && (
+        {!usdMissing && !usdMismatch && eurMissing && (
+          <div className="panel empty-state">
+            <div className="empty-kicker">EUR session required</div>
+            <h3>No EUR ESTR session curve</h3>
+            <p>
+              Open <strong>Yield Curves</strong>, load the{' '}
+              <span className="mono">EUR ESTR OIS</span> chip and Bootstrap. The USD
+              session stays attached — EUR bootstrap no longer overwrites it.
+            </p>
+            <p className="muted">
+              This ticket does not keep local EUR pillars and does not auto-bootstrap a
+              demo curve.
+            </p>
+          </div>
+        )}
+
+        {!usdMissing && !usdMismatch && !eurMissing && eurMismatch && (
+          <div className="panel empty-state">
+            <div className="empty-kicker">EUR ESTR required</div>
+            <h3>The EUR session curve is not EUR ESTR</h3>
+            <p>
+              The EUR slot holds{' '}
+              <span className="mono">
+                {sharedEurCurve?.currency} {sharedEurCurve?.overnightIndex}
+              </span>
+              . Bootstrap <span className="mono">EUR ESTR</span> on Yield Curves.
+            </p>
+          </div>
+        )}
+
+        {!usdMissing &&
+          !usdMismatch &&
+          !eurMissing &&
+          !eurMismatch &&
+          eurDateMismatch && (
+          <div className="panel empty-state">
+            <div className="empty-kicker">As-of mismatch</div>
+            <h3>USD and EUR session as-of dates differ</h3>
+            <p>
+              Re-bootstrap EUR ESTR on Yield Curves at as-of{' '}
+              <span className="mono">{sharedUsdCurve?.evaluationDate}</span>. The EUR
+              session as-of is{' '}
+              <span className="mono">{sharedEurCurve?.evaluationDate}</span>.
+            </p>
+            <p className="muted">
+              This client will not rewrite the EUR evaluation date without a bootstrap.
+            </p>
+          </div>
+        )}
+
+        {!usdMissing &&
+          !usdMismatch &&
+          !eurMissing &&
+          !eurMismatch &&
+          !eurDateMismatch &&
+          missingInputs.length > 0 && (
           <div className="panel empty-state">
             <div className="empty-kicker">Ticket incomplete</div>
             <h3>Complete the required inputs to price</h3>
             <p>Missing or invalid: {missingInputs.join(', ')}.</p>
             <p className="muted">
-              The EUR curve is an editable standalone ESTR OIS demo. FX spot, contracted
-              outright and pillars are ticket inputs, never live market data.
+              FX spot, contracted outright and notionals are ticket inputs. Both discount
+              curves come from Yield Curves sessions — never live market data.
             </p>
           </div>
         )}
 
-        {!curveMissing &&
-          !curveMismatch &&
+        {!usdMissing &&
+          !usdMismatch &&
+          !eurMissing &&
+          !eurMismatch &&
+          !eurDateMismatch &&
           missingInputs.length === 0 &&
           !result && (
             <div className="panel empty-state">
@@ -937,8 +929,8 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
               </h3>
               <p className="muted">
                 {loading
-                  ? 'The USD SOFR session curve and the EUR ESTR demo ticket are valid; the request is in flight.'
-                  : 'The ticket is valid. One POST sends the session USD SOFR curve, the editable EUR ESTR demo curve, FX spot, contracted outright and the terms above.'}
+                  ? 'The USD SOFR and EUR ESTR session curves and the ticket are valid; the request is in flight.'
+                  : 'The ticket is valid. One POST sends the session USD SOFR and EUR ESTR curves, FX spot, contracted outright and the terms above.'}
               </p>
             </div>
           )}
@@ -1082,7 +1074,7 @@ export const FxForwardWorkbench: React.FC<FxForwardWorkbenchProps> = ({
                 and the two OIS curves, not quoted market points.
               </p>
               <p className="form-note source-footnote">
-                The EUR ESTR curve is an editable standalone OIS demo, not a
+                The EUR ESTR curve is the Yield Curves session, not a
                 cross-currency implied discount curve. The spot date is T+2 and the value
                 date is spot + tenor on the joint US SOFR / TARGET calendar, both computed
                 by the service.

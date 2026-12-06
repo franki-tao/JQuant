@@ -119,15 +119,22 @@ interface ForwardOverlay {
 }
 
 interface YieldCurveWorkbenchProps {
+  /** USD SOFR session slot owned by App (read-only display). */
+  bootstrappedUsdCurve?: OisBootstrapRequest | null;
+  /** EUR ESTR session slot owned by App (read-only display). */
+  bootstrappedEurCurve?: OisBootstrapRequest | null;
   /**
    * Called with the exact payload of every successful bootstrap. The App
-   * keeps it as the session curve for the Fixed-Rate Bonds tab. Dirty form
-   * edits and failed bootstraps never notify.
+   * routes USD+SOFR into the USD slot and EUR+ESTR into the EUR slot. GBP
+   * and other currencies chart here but do not write either FX session.
+   * Dirty form edits and failed bootstraps never notify.
    */
   onCurveBootstrapped?: (request: OisBootstrapRequest) => void;
 }
 
 export const YieldCurveWorkbench: React.FC<YieldCurveWorkbenchProps> = ({
+  bootstrappedUsdCurve = null,
+  bootstrappedEurCurve = null,
   onCurveBootstrapped,
 }) => {
   const [presets, setPresets] = useState<OisCurvePreset[]>([]);
@@ -144,11 +151,18 @@ export const YieldCurveWorkbench: React.FC<YieldCurveWorkbenchProps> = ({
   const [swapResult, setSwapResult] = useState<SwapAnalyzeResponse | null>(null);
   const [swapLoading, setSwapLoading] = useState(false);
   const [swapError, setSwapError] = useState<string | null>(null);
+  const [flashSlot, setFlashSlot] = useState<'USD' | 'EUR' | null>(null);
 
   const applyRequest = (next: OisBootstrapRequest) => {
     setForm(next);
     setRateInputs(ratesToInputs(next.quotes));
   };
+
+  useEffect(() => {
+    if (!flashSlot) return;
+    const timer = window.setTimeout(() => setFlashSlot(null), 1200);
+    return () => window.clearTimeout(timer);
+  }, [flashSlot]);
 
   const buildSwapRequest = (
     curve: OisBootstrapRequest,
@@ -197,9 +211,18 @@ export const YieldCurveWorkbench: React.FC<YieldCurveWorkbenchProps> = ({
     setError(null);
     try {
       const res = await api.bootstrapOisCurve(payload);
-      // The bootstrap succeeded: publish this exact request as the session
-      // curve before doing anything that could fail separately.
+      // The bootstrap succeeded: publish this exact request; App routes it
+      // into the USD or EUR session slot (GBP stays chart-only).
       onCurveBootstrapped?.(payload);
+      const currency = payload.currency.trim().toUpperCase();
+      const index = payload.overnightIndex.trim().toUpperCase();
+      if (currency === 'USD' && index === 'SOFR') {
+        setFlashSlot('USD');
+      } else if (currency === 'EUR' && index === 'ESTR') {
+        setFlashSlot('EUR');
+      } else {
+        setFlashSlot(null);
+      }
       if (
         previous &&
         previous.interpolation !== res.interpolation &&
@@ -328,6 +351,36 @@ export const YieldCurveWorkbench: React.FC<YieldCurveWorkbenchProps> = ({
               </button>
             ))}
           </div>
+        )}
+
+        <div className="curve-session-strips" aria-label="Attached session curves">
+          <span
+            className={`curve-session-pill curve-session-pill-usd${
+              flashSlot === 'USD' ? ' flash' : ''
+            }`}
+          >
+            <span className="curve-session-dot curve-session-dot-usd" />
+            {bootstrappedUsdCurve
+              ? `USD SOFR · as-of ${bootstrappedUsdCurve.evaluationDate}`
+              : 'USD SOFR · not attached'}
+          </span>
+          <span
+            className={`curve-session-pill curve-session-pill-eur${
+              flashSlot === 'EUR' ? ' flash' : ''
+            }`}
+          >
+            <span className="curve-session-dot curve-session-dot-eur" />
+            {bootstrappedEurCurve
+              ? `EUR ESTR · as-of ${bootstrappedEurCurve.evaluationDate}`
+              : 'EUR ESTR · not attached'}
+          </span>
+        </div>
+        {(form.currency.trim().toUpperCase() === 'GBP' ||
+          form.overnightIndex.trim().toUpperCase() === 'SONIA') && (
+          <p className="form-note source-footnote">
+            GBP SONIA bootstraps chart here only for now — they do not attach a
+            workbench session curve.
+          </p>
         )}
 
         <form

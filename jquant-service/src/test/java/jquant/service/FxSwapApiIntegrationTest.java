@@ -94,10 +94,10 @@ class FxSwapApiIntegrationTest {
                 .contains("swap points")
                 .contains("two official FxForward instruments")
                 .contains("not FxSwapRateHelper")
-                .contains("standalone ESTR OIS demo")
+                .contains("embeds a demo EUR ESTR")
                 .contains("not a cross-currency implied discount curve")
                 .contains("not live market data")
-                .contains("Attach the USD SOFR session curve")
+                .contains("Attach the USD SOFR and EUR ESTR session curves")
                 .doesNotContainIgnoringCase("experimental");
     }
 
@@ -126,7 +126,7 @@ class FxSwapApiIntegrationTest {
         assertThat(response.path("elapsedMs").asDouble()).isNotNegative();
         assertThat(response.path("disclaimer").asText())
                 .contains("not live market data")
-                .contains("standalone ESTR OIS demo")
+                .contains("embeds a demo EUR ESTR")
                 .contains("two official FxForward instruments")
                 .contains("not FxSwapRateHelper");
 
