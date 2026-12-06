@@ -135,7 +135,7 @@ export const NAV_GROUPS: NavGroup[] = [
         tab: 'fx-ndf',
         label: 'NDF',
         path: '/fx/ndf',
-        description: 'Cash-settled USD/CNY non-deliverable forward',
+        description: 'Cash-settled USD NDF (CNY, KRW, TWD, BRL)',
       },
       {
         tab: 'fx-option',

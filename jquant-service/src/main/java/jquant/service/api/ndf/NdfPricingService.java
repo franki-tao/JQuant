@@ -16,7 +16,6 @@ import jquant.time.Calendar;
 import jquant.time.Date;
 import jquant.time.Period;
 import jquant.time.TimeUnit;
-import jquant.time.calendars.China;
 import jquant.time.calendars.JointCalendar;
 import jquant.time.calendars.UnitedStates;
 import org.springframework.stereotype.Service;
@@ -24,50 +23,43 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
 
 /**
- * Cash-settled USD/CNY non-deliverable forward pricing.
+ * Cash-settled USD NDF pricing for USD/CNY, USD/KRW, USD/TWD and USD/BRL.
  *
  * <p>There is no official QuantLib / JQuanlib NDF instrument. This ticket marks
  * a quoted NDF outright and discounts the USD cash settlement on the session
  * USD SOFR curve only. EUR is never required. Spot and NDF outrights are
- * request-local numbers (CNY per USD); {@code ExchangeRateManager} is never
- * used. Curves are read through {@link OisCurveCache#resolve} only — never
- * {@code resolveUncached()}, and never mutated.
+ * request-local numbers (quote currency per USD); {@code ExchangeRateManager}
+ * is never used. Curves are read through {@link OisCurveCache#resolve} only —
+ * never {@code resolveUncached()}, and never mutated.
  *
- * <p>Payoff (quotation CNY per USD):
+ * <p>Payoff (quotation EM per USD):
  * {@code undiscountedSettlementUsd = N * (F_mkt - K) / F_mkt * s},
  * {@code NPV_USD = D_USD(T) * undiscountedSettlementUsd},
  * where {@code s = +1} for BUY_USD and {@code s = -1} for SELL_USD, and
  * {@code T} is the value / settlement date (not the fixing date).
  *
- * <p>Calendar: joint US SOFR + China IB. Spot is T+2; value is spot + tenor
- * Modified Following; fixing is value minus {@code fixingLagDays} business
- * days (default 2). China holiday tables in the library currently end in 2025.
+ * <p>Calendar: joint US SOFR + the pair's local calendar. Spot is T+2; value
+ * is spot + tenor Modified Following; fixing is value minus
+ * {@code fixingLagDays} business days (default 2). Per-pair holiday caveats
+ * are returned on the response.
  */
 @Service
 public class NdfPricingService {
 
     private static final LocalDate DEMO_EVALUATION_DATE = LocalDate.of(2026, 12, 1);
-    private static final String DEMO_PRESET_ID = "usd-cny-ndf-demo";
     private static final String USD_CURRENCY = "USD";
     private static final String USD_INDEX = "SOFR";
-    private static final String PAIR = "USD/CNY";
     private static final String SETTLEMENT_CURRENCY = "USD";
-    private static final String QUOTE_CONVENTION = "CNY_PER_USD";
     private static final String BUY_USD = "BUY_USD";
     private static final String SELL_USD = "SELL_USD";
     private static final String ENGINE = "Cash Settlement";
-    private static final double DEFAULT_FX_SPOT = 7.2500;
-    private static final double DEFAULT_CONTRACTED_NDF = 7.2500;
-    private static final double DEFAULT_MARKET_NDF = 7.2600;
     private static final double DEFAULT_USD_NOTIONAL = 10_000_000.0;
     private static final String DEFAULT_TENOR = "3M";
     private static final int DEFAULT_FIXING_LAG_DAYS = 2;
-    private static final String DEMO_DISCLAIMER =
-            "FX spot and NDF outrights are illustrative and not CFETS or any live fix. "
-                    + "China SSE/IB holiday tables in the library currently end in 2025, so "
-                    + "2026–2027 variable holidays (including Spring Festival) may be incomplete.";
 
     private final QuantExecutionGuard executionGuard;
     private final OisCurveCache oisCurveCache;
@@ -79,7 +71,9 @@ public class NdfPricingService {
     }
 
     public List<NdfPreset> presets() {
-        return List.of(demoPreset());
+        return NdfPairConventions.all().stream()
+                .map(this::demoPreset)
+                .collect(Collectors.toList());
     }
 
     public NdfResponse analyze(NdfRequest request) {
@@ -103,13 +97,15 @@ public class NdfPricingService {
         OisBootstrapRequest usdRequest = normalizeCurveRequest(
                 request.usdCurve(), evaluationDate);
 
-        String pair = normalizePair(request.pair());
+        NdfPairConvention convention = NdfPairConventions.resolvePair(request.pair());
         String settlementCurrency = normalizeSettlementCurrency(request.settlementCurrency());
-        String quoteConvention = normalizeQuoteConvention(request.quoteConvention());
+        String quoteConvention = normalizeQuoteConvention(
+                request.quoteConvention(), convention);
 
+        String quoteHint = convention.quoteLabel();
         if (request.fxSpot() == null) {
             throw new IllegalArgumentException(
-                    "fxSpot is required (CNY per USD)");
+                    "fxSpot is required (" + quoteHint + ")");
         }
         double fxSpot = request.fxSpot();
         if (!Double.isFinite(fxSpot) || fxSpot <= 0.0) {
@@ -119,7 +115,7 @@ public class NdfPricingService {
 
         if (request.contractedNdf() == null) {
             throw new IllegalArgumentException(
-                    "contractedNdf is required (CNY per USD)");
+                    "contractedNdf is required (" + quoteHint + ")");
         }
         double contractedNdf = request.contractedNdf();
         if (!Double.isFinite(contractedNdf) || contractedNdf <= 0.0) {
@@ -129,7 +125,7 @@ public class NdfPricingService {
 
         if (request.marketNdf() == null) {
             throw new IllegalArgumentException(
-                    "marketNdf is required (CNY per USD)");
+                    "marketNdf is required (" + quoteHint + ")");
         }
         double marketNdf = request.marketNdf();
         if (!Double.isFinite(marketNdf) || marketNdf <= 0.0) {
@@ -147,7 +143,7 @@ public class NdfPricingService {
         }
 
         String tenor = blankToNull(request.tenor());
-        tenor = tenor == null ? DEFAULT_TENOR : tenor.toUpperCase();
+        tenor = tenor == null ? DEFAULT_TENOR : tenor.toUpperCase(Locale.ROOT);
         Period tenorPeriod = QuantTypeMapper.toPeriod(tenor);
 
         int fixingLagDays = request.fixingLagDays() == null
@@ -157,12 +153,13 @@ public class NdfPricingService {
                     "fixingLagDays must be a non-negative integer");
         }
 
-        Calendar jointCalendar = jointCalendar();
+        Calendar jointCalendar = jointCalendar(convention);
         LocalDate spotDate = rollToGoodBusinessDay(
                 QuantTypeMapper.toLocalDate(jointCalendar.advance(
                         QuantTypeMapper.toQuantDate(evaluationDate),
                         2, TimeUnit.DAYS)),
-                jointCalendar);
+                jointCalendar,
+                convention);
         LocalDate tenorValueDate = QuantTypeMapper.toLocalDate(
                 jointCalendar.advance(
                         QuantTypeMapper.toQuantDate(spotDate),
@@ -212,7 +209,7 @@ public class NdfPricingService {
         return new Normalized(
                 evaluationDate,
                 usdRequest,
-                pair,
+                convention,
                 settlementCurrency,
                 quoteConvention,
                 fxSpot,
@@ -250,8 +247,8 @@ public class NdfPricingService {
             throw new IllegalArgumentException(
                     "usdCurve must specify currency USD and overnightIndex SOFR");
         }
-        String currency = curve.currency().trim().toUpperCase();
-        String overnightIndex = curve.overnightIndex().trim().toUpperCase();
+        String currency = curve.currency().trim().toUpperCase(Locale.ROOT);
+        String overnightIndex = curve.overnightIndex().trim().toUpperCase(Locale.ROOT);
         if (!currency.equals(USD_CURRENCY)
                 || !overnightIndex.equals(USD_INDEX)) {
             throw new IllegalArgumentException(
@@ -269,23 +266,11 @@ public class NdfPricingService {
         return normalized;
     }
 
-    private static String normalizePair(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return PAIR;
-        }
-        String upper = raw.trim().toUpperCase();
-        if (!PAIR.equals(upper)) {
-            throw new IllegalArgumentException(
-                    "Unsupported pair: " + raw + " (expected USD/CNY)");
-        }
-        return PAIR;
-    }
-
     private static String normalizeSettlementCurrency(String raw) {
         if (raw == null || raw.isBlank()) {
             return SETTLEMENT_CURRENCY;
         }
-        String upper = raw.trim().toUpperCase();
+        String upper = raw.trim().toUpperCase(Locale.ROOT);
         if (!SETTLEMENT_CURRENCY.equals(upper)) {
             throw new IllegalArgumentException(
                     "Unsupported settlementCurrency: " + raw + " (expected USD)");
@@ -293,24 +278,28 @@ public class NdfPricingService {
         return SETTLEMENT_CURRENCY;
     }
 
-    private static String normalizeQuoteConvention(String raw) {
+    private static String normalizeQuoteConvention(
+            String raw, NdfPairConvention convention) {
         if (raw == null || raw.isBlank()) {
-            return QUOTE_CONVENTION;
+            return convention.quoteConvention();
         }
-        String convention = raw.trim().toUpperCase().replace('-', '_');
-        if (!QUOTE_CONVENTION.equals(convention)) {
+        String normalized = raw.trim().toUpperCase(Locale.ROOT).replace('-', '_');
+        if (!convention.quoteConvention().equals(normalized)) {
             throw new IllegalArgumentException(
                     "Unsupported quoteConvention: " + raw
-                            + " (expected CNY_PER_USD)");
+                            + " (expected " + convention.quoteConvention()
+                            + " for pair " + convention.pair()
+                            + "; supported conventions: "
+                            + NdfPairConventions.supportedQuoteConventionsCsv() + ")");
         }
-        return QUOTE_CONVENTION;
+        return convention.quoteConvention();
     }
 
     private static String normalizeSide(String raw) {
         if (raw == null || raw.isBlank()) {
             return BUY_USD;
         }
-        return switch (raw.trim().toUpperCase()) {
+        return switch (raw.trim().toUpperCase(Locale.ROOT)) {
             case BUY_USD -> BUY_USD;
             case SELL_USD -> SELL_USD;
             default -> throw new IllegalArgumentException(
@@ -320,13 +309,14 @@ public class NdfPricingService {
         };
     }
 
-    private static Calendar jointCalendar() {
+    private static Calendar jointCalendar(NdfPairConvention convention) {
         return new JointCalendar(
                 new UnitedStates(UnitedStates.Market.SOFR),
-                new China(China.Market.IB));
+                convention.createLocalCalendar());
     }
 
-    private static LocalDate rollToGoodBusinessDay(LocalDate date, Calendar calendar) {
+    private static LocalDate rollToGoodBusinessDay(
+            LocalDate date, Calendar calendar, NdfPairConvention convention) {
         LocalDate candidate = date;
         for (int i = 0; i < 370; i++) {
             if (calendar.isBusinessDay(QuantTypeMapper.toQuantDate(candidate))) {
@@ -335,7 +325,8 @@ public class NdfPricingService {
             candidate = candidate.plusDays(1);
         }
         throw new IllegalArgumentException(
-                "unable to find a good US SOFR / China IB business day on or after " + date);
+                "unable to find a good " + convention.calendarName()
+                        + " business day on or after " + date);
     }
 
     private static String blankToNull(String value) {
@@ -352,6 +343,7 @@ public class NdfPricingService {
                 QuantTypeMapper.toQuantDate(normalized.evaluationDate());
         Settings.instance.evaluationDate().equal(evaluationDate);
 
+        NdfPairConvention convention = normalized.convention();
         try {
             OisCurveCache.ResolvedCurve usd =
                     oisCurveCache.resolve(normalized.usdRequest());
@@ -400,9 +392,11 @@ public class NdfPricingService {
                     bumpedDf * undiscounted - npvUsd, "NDF IR01 in USD");
 
             double contractedPoints =
-                    (normalized.contractedNdf() - normalized.fxSpot()) * 10_000.0;
+                    (normalized.contractedNdf() - normalized.fxSpot())
+                            * convention.pipScale();
             double marketPoints =
-                    (normalized.marketNdf() - normalized.fxSpot()) * 10_000.0;
+                    (normalized.marketNdf() - normalized.fxSpot())
+                            * convention.pipScale();
 
             List<NdfResponse.SettlementRow> settlements = List.of(
                     new NdfResponse.SettlementRow(
@@ -413,13 +407,16 @@ public class NdfPricingService {
                             normalized.marketNdf(),
                             undiscounted));
 
+            String holidayCaveat = convention.holidayCaveat() == null
+                    ? "" : convention.holidayCaveat();
+
             return new NdfResponse(
                     normalized.evaluationDate(),
-                    normalized.pair(),
+                    convention.pair(),
                     normalized.settlementCurrency(),
                     normalized.quoteConvention(),
                     normalized.side(),
-                    sideLabel(normalized.side()),
+                    convention.sideLabel(normalized.side()),
                     normalized.usdNotional(),
                     normalized.tenor(),
                     normalized.spotDate(),
@@ -439,7 +436,10 @@ public class NdfPricingService {
                     settlements,
                     (System.nanoTime() - startNanos) / 1_000_000.0,
                     fxDeltaUsd,
-                    ir01);
+                    ir01,
+                    convention.pipScale(),
+                    convention.calendarName(),
+                    holidayCaveat);
         } catch (IllegalArgumentException ex) {
             throw ex;
         } catch (RuntimeException ex) {
@@ -473,12 +473,6 @@ public class NdfPricingService {
                 resolved.reused());
     }
 
-    private static String sideLabel(String side) {
-        return BUY_USD.equals(side)
-                ? "Buy USD / sell CNY"
-                : "Sell USD / buy CNY";
-    }
-
     private static double finite(double value, String label) {
         if (!Double.isFinite(value)) {
             throw new IllegalArgumentException(label + " is not finite");
@@ -487,10 +481,10 @@ public class NdfPricingService {
     }
 
     // ------------------------------------------------------------------
-    // Demo preset
+    // Demo presets (one per in-scope pair; CNY first, bit-identical locks)
     // ------------------------------------------------------------------
 
-    private static NdfPreset demoPreset() {
+    private NdfPreset demoPreset(NdfPairConvention convention) {
         OisBootstrapRequest usdCurve = new OisBootstrapRequest(
                 DEMO_EVALUATION_DATE,
                 USD_CURRENCY,
@@ -501,32 +495,45 @@ public class NdfPricingService {
         NdfRequest request = new NdfRequest(
                 DEMO_EVALUATION_DATE,
                 usdCurve,
-                PAIR,
+                convention.pair(),
                 SETTLEMENT_CURRENCY,
-                QUOTE_CONVENTION,
-                DEFAULT_FX_SPOT,
-                DEFAULT_CONTRACTED_NDF,
-                DEFAULT_MARKET_NDF,
+                convention.quoteConvention(),
+                convention.demoFxSpot(),
+                convention.demoContractedNdf(),
+                convention.demoMarketNdf(),
                 BUY_USD,
                 DEFAULT_USD_NOTIONAL,
                 DEFAULT_TENOR,
                 null,
                 DEFAULT_FIXING_LAG_DAYS);
+
+        String holidaySentence = convention.holidayCaveat() == null
+                || convention.holidayCaveat().isBlank()
+                ? ""
+                : " " + convention.holidayCaveat();
+
+        String description = String.format(
+                Locale.US,
+                "Demo %s cash-settled NDF at spot %s %s, "
+                        + "contracted %s and market mark %s (illustrative gap). "
+                        + "The preset payload embeds a demo USD SOFR OIS curve for "
+                        + "API/Swagger clients; the workbench attaches the USD SOFR "
+                        + "session from Yield Curves and does not copy pillars. "
+                        + "FX spot and NDF outrights are illustrative and not %s or any "
+                        + "live fix.%s Attach the USD SOFR session curve before analyzing; "
+                        + "EUR is not required.",
+                convention.pair(),
+                convention.formatOutright(convention.demoFxSpot()),
+                convention.quoteLabel(),
+                convention.formatOutright(convention.demoContractedNdf()),
+                convention.formatOutright(convention.demoMarketNdf()),
+                convention.fixSourceLabel(),
+                holidaySentence);
+
         return new NdfPreset(
-                DEMO_PRESET_ID,
-                "USD/CNY 3M NDF demo",
-                String.format(
-                        "Demo USD/CNY cash-settled NDF at spot %.4f CNY per USD, "
-                                + "contracted %.4f and market mark %.4f (illustrative gap). "
-                                + "The preset payload embeds a demo USD SOFR OIS curve for "
-                                + "API/Swagger clients; the workbench attaches the USD SOFR "
-                                + "session from Yield Curves and does not copy pillars. "
-                                + "%s Attach the USD SOFR session curve before analyzing; "
-                                + "EUR is not required.",
-                        DEFAULT_FX_SPOT,
-                        DEFAULT_CONTRACTED_NDF,
-                        DEFAULT_MARKET_NDF,
-                        DEMO_DISCLAIMER),
+                convention.demoPresetId(),
+                convention.demoName(),
+                description,
                 USD_CURRENCY,
                 USD_INDEX,
                 request);
@@ -555,7 +562,7 @@ public class NdfPricingService {
     private record Normalized(
             LocalDate evaluationDate,
             OisBootstrapRequest usdRequest,
-            String pair,
+            NdfPairConvention convention,
             String settlementCurrency,
             String quoteConvention,
             double fxSpot,

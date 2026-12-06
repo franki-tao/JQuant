@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type {
+  NdfPair,
   NdfPreset,
   NdfRequest,
   NdfResponse,
@@ -11,13 +12,81 @@ import type {
 
 const TENORS = ['1W', '1M', '2M', '3M', '6M', '9M', '1Y', '2Y'];
 
-const DEFAULT_FX_SPOT = 7.25;
-const DEFAULT_FX_SPOT_TEXT = '7.2500';
-const DEFAULT_CONTRACTED_NDF = 7.25;
-const DEFAULT_CONTRACTED_NDF_TEXT = '7.2500';
-const DEFAULT_MARKET_NDF = 7.26;
-const DEFAULT_MARKET_NDF_TEXT = '7.2600';
 const DEFAULT_USD_NOTIONAL = 10_000_000;
+
+interface PairUiConvention {
+  pair: NdfPair;
+  quoteConvention: string;
+  quoteCurrency: string;
+  quoteLabel: string;
+  pipScale: number;
+  displayDecimals: number;
+  demoFxSpot: number;
+  demoContractedNdf: number;
+  demoMarketNdf: number;
+  holidayCaveat: string;
+  fixSourceLabel: string;
+}
+
+const PAIR_CONVENTIONS: PairUiConvention[] = [
+  {
+    pair: 'USD/CNY',
+    quoteConvention: 'CNY_PER_USD',
+    quoteCurrency: 'CNY',
+    quoteLabel: 'CNY per USD',
+    pipScale: 10_000,
+    displayDecimals: 4,
+    demoFxSpot: 7.25,
+    demoContractedNdf: 7.25,
+    demoMarketNdf: 7.26,
+    holidayCaveat:
+      'China SSE/IB holiday tables in the library currently end in 2025, so 2026–2027 variable holidays (including Spring Festival) may be incomplete.',
+    fixSourceLabel: 'CFETS',
+  },
+  {
+    pair: 'USD/KRW',
+    quoteConvention: 'KRW_PER_USD',
+    quoteCurrency: 'KRW',
+    quoteLabel: 'KRW per USD',
+    pipScale: 100,
+    displayDecimals: 2,
+    demoFxSpot: 1350,
+    demoContractedNdf: 1350,
+    demoMarketNdf: 1351,
+    holidayCaveat: '',
+    fixSourceLabel: 'KFTC',
+  },
+  {
+    pair: 'USD/TWD',
+    quoteConvention: 'TWD_PER_USD',
+    quoteCurrency: 'TWD',
+    quoteLabel: 'TWD per USD',
+    pipScale: 1_000,
+    displayDecimals: 3,
+    demoFxSpot: 32,
+    demoContractedNdf: 32,
+    demoMarketNdf: 32.1,
+    holidayCaveat:
+      'Taiwan TSEC variable-holiday tables in the library currently end in 2026, so 2027 lunar festivals may be incomplete.',
+    fixSourceLabel: 'TAIFX',
+  },
+  {
+    pair: 'USD/BRL',
+    quoteConvention: 'BRL_PER_USD',
+    quoteCurrency: 'BRL',
+    quoteLabel: 'BRL per USD',
+    pipScale: 10_000,
+    displayDecimals: 4,
+    demoFxSpot: 5.25,
+    demoContractedNdf: 5.25,
+    demoMarketNdf: 5.26,
+    holidayCaveat: '',
+    fixSourceLabel: 'PTAX',
+  },
+];
+
+const conventionFor = (pair: NdfPair): PairUiConvention =>
+  PAIR_CONVENTIONS.find((item) => item.pair === pair) ?? PAIR_CONVENTIONS[0];
 
 const INTERP_LABEL: Record<string, string> = {
   LOG_LINEAR_DISCOUNT: 'LogLinear DF',
@@ -44,10 +113,10 @@ const fmtMoney = (n: number) =>
     maximumFractionDigits: 2,
   });
 
-const fmtFx = (n: number) =>
+const fmtFx = (n: number, decimals: number) =>
   n.toLocaleString('en-US', {
-    minimumFractionDigits: 4,
-    maximumFractionDigits: 4,
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
   });
 
 const fmtSignedPips = (n: number) => `${n >= 0 ? '+' : ''}${n.toFixed(1)}`;
@@ -55,12 +124,20 @@ const fmtSignedPips = (n: number) => `${n >= 0 ? '+' : ''}${n.toFixed(1)}`;
 const curveSourceLabel = (reused: boolean) =>
   reused ? 'Cached snapshot' : 'Fresh bootstrap';
 
-const pointsFrom = (outright: number | null, spot: number | null): number | null => {
+const formatOutrightText = (value: number, decimals: number) =>
+  value.toFixed(decimals);
+
+const pointsFrom = (
+  outright: number | null,
+  spot: number | null,
+  pipScale: number
+): number | null => {
   if (outright == null || spot == null) return null;
-  return (outright - spot) * 10_000;
+  return (outright - spot) * pipScale;
 };
 
 interface NdfForm {
+  pair: NdfPair;
   fxSpotText: string;
   contractedNdfText: string;
   marketNdfText: string;
@@ -69,14 +146,21 @@ interface NdfForm {
   tenor: string;
 }
 
-const defaultForm = (): NdfForm => ({
-  fxSpotText: DEFAULT_FX_SPOT_TEXT,
-  contractedNdfText: DEFAULT_CONTRACTED_NDF_TEXT,
-  marketNdfText: DEFAULT_MARKET_NDF_TEXT,
-  usdNotional: DEFAULT_USD_NOTIONAL,
-  side: 'BUY_USD',
-  tenor: '3M',
-});
+const defaultForm = (): NdfForm => {
+  const cny = conventionFor('USD/CNY');
+  return {
+    pair: 'USD/CNY',
+    fxSpotText: formatOutrightText(cny.demoFxSpot, cny.displayDecimals),
+    contractedNdfText: formatOutrightText(
+      cny.demoContractedNdf,
+      cny.displayDecimals
+    ),
+    marketNdfText: formatOutrightText(cny.demoMarketNdf, cny.displayDecimals),
+    usdNotional: DEFAULT_USD_NOTIONAL,
+    side: 'BUY_USD',
+    tenor: '3M',
+  };
+};
 
 interface NdfWorkbenchProps {
   /**
@@ -89,7 +173,8 @@ interface NdfWorkbenchProps {
 const SettlementTable: React.FC<{
   rows: NdfSettlementRow[];
   valueDate: string;
-}> = ({ rows, valueDate }) => (
+  displayDecimals: number;
+}> = ({ rows, valueDate, displayDecimals }) => (
   <div className="panel">
     <div className="panel-title-row">
       <h3>Cash Settlement</h3>
@@ -113,8 +198,12 @@ const SettlementTable: React.FC<{
               <td className="mono muted">{row.index}</td>
               <td className="mono">{row.fixingDate}</td>
               <td className="mono">{row.valueDate}</td>
-              <td className="num mono">{fmtFx(row.contractedNdf)}</td>
-              <td className="num mono">{fmtFx(row.marketNdf)}</td>
+              <td className="num mono">
+                {fmtFx(row.contractedNdf, displayDecimals)}
+              </td>
+              <td className="num mono">
+                {fmtFx(row.marketNdf, displayDecimals)}
+              </td>
               <td className="num mono">{fmtMoney(row.settlementAmountUsd)}</td>
             </tr>
           ))}
@@ -137,6 +226,8 @@ export const NdfWorkbench: React.FC<NdfWorkbenchProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const initialRunStarted = useRef(false);
+
+  const activeConvention = conventionFor(form.pair);
 
   /**
    * Builds the single POST body. Returns null while the USD SOFR session,
@@ -161,12 +252,13 @@ export const NdfWorkbench: React.FC<NdfWorkbenchProps> = ({
       return null;
     }
 
+    const convention = conventionFor(ticket.pair);
     return {
       evaluationDate: usdCurve.evaluationDate,
       usdCurve,
-      pair: 'USD/CNY',
+      pair: ticket.pair,
       settlementCurrency: 'USD',
-      quoteConvention: 'CNY_PER_USD',
+      quoteConvention: convention.quoteConvention,
       fxSpot,
       contractedNdf,
       marketNdf,
@@ -221,30 +313,67 @@ export const NdfWorkbench: React.FC<NdfWorkbenchProps> = ({
   };
 
   /**
-   * The demo preset loads spot, contracted, market, notional and tenor only.
-   * It never copies USD pillars into ticket state — the USD SOFR session from
-   * Yield Curves is the single source of truth. Keeps the user's side.
+   * Pair selector loads that pair's illustrative demo marks, preserves the
+   * user's side, clears the previous result, and never copies USD curve
+   * pillars.
+   */
+  const selectPair = (next: NdfPair) => {
+    if (next === form.pair) return;
+    const convention = conventionFor(next);
+    setForm((prev) => ({
+      ...prev,
+      pair: next,
+      fxSpotText: formatOutrightText(
+        convention.demoFxSpot,
+        convention.displayDecimals
+      ),
+      contractedNdfText: formatOutrightText(
+        convention.demoContractedNdf,
+        convention.displayDecimals
+      ),
+      marketNdfText: formatOutrightText(
+        convention.demoMarketNdf,
+        convention.displayDecimals
+      ),
+      usdNotional: DEFAULT_USD_NOTIONAL,
+      tenor: '3M',
+      side: prev.side,
+    }));
+    setResult(null);
+    setError(null);
+  };
+
+  /**
+   * Applying a preset selects that pair and loads marks / notional / tenor.
+   * Keeps the user's side. Never copies USD pillars.
    */
   const applyPreset = (preset: NdfPreset) => {
     const request = preset.request;
+    const pairRaw = (request.pair ?? 'USD/CNY').toUpperCase();
+    const pair = (
+      PAIR_CONVENTIONS.some((item) => item.pair === pairRaw)
+        ? pairRaw
+        : 'USD/CNY'
+    ) as NdfPair;
+    const convention = conventionFor(pair);
     const fxSpot =
       request.fxSpot != null &&
       Number.isFinite(request.fxSpot) &&
       request.fxSpot > 0
         ? request.fxSpot
-        : DEFAULT_FX_SPOT;
+        : convention.demoFxSpot;
     const contractedNdf =
       request.contractedNdf != null &&
       Number.isFinite(request.contractedNdf) &&
       request.contractedNdf > 0
         ? request.contractedNdf
-        : DEFAULT_CONTRACTED_NDF;
+        : convention.demoContractedNdf;
     const marketNdf =
       request.marketNdf != null &&
       Number.isFinite(request.marketNdf) &&
       request.marketNdf > 0
         ? request.marketNdf
-        : DEFAULT_MARKET_NDF;
+        : convention.demoMarketNdf;
     const usdNotional =
       request.usdNotional != null &&
       Number.isFinite(request.usdNotional) &&
@@ -254,9 +383,13 @@ export const NdfWorkbench: React.FC<NdfWorkbenchProps> = ({
 
     setForm((prev) => ({
       ...prev,
-      fxSpotText: fxSpot.toFixed(4),
-      contractedNdfText: contractedNdf.toFixed(4),
-      marketNdfText: marketNdf.toFixed(4),
+      pair,
+      fxSpotText: formatOutrightText(fxSpot, convention.displayDecimals),
+      contractedNdfText: formatOutrightText(
+        contractedNdf,
+        convention.displayDecimals
+      ),
+      marketNdfText: formatOutrightText(marketNdf, convention.displayDecimals),
       usdNotional,
       tenor:
         request.tenor != null && TENORS.includes(request.tenor)
@@ -288,15 +421,52 @@ export const NdfWorkbench: React.FC<NdfWorkbenchProps> = ({
     tenorOk;
 
   const missingInputs = [
-    fxSpot == null ? 'a positive CNY per USD FX spot' : null,
+    fxSpot == null
+      ? `a positive ${activeConvention.quoteLabel} FX spot`
+      : null,
     contractedNdf == null ? 'a positive contracted NDF' : null,
     marketNdf == null ? 'a positive market NDF' : null,
     !usdNotionalOk ? 'a positive USD notional' : null,
     !tenorOk ? 'a supported tenor' : null,
   ].filter((item): item is string => item != null);
 
-  const contractedPoints = pointsFrom(contractedNdf, fxSpot);
-  const marketPoints = pointsFrom(marketNdf, fxSpot);
+  const contractedPoints = pointsFrom(
+    contractedNdf,
+    fxSpot,
+    activeConvention.pipScale
+  );
+  const marketPoints = pointsFrom(marketNdf, fxSpot, activeConvention.pipScale);
+
+  const resultDecimals =
+    result != null
+      ? conventionFor(
+          (PAIR_CONVENTIONS.some((item) => item.pair === result.pair)
+            ? result.pair
+            : form.pair) as NdfPair
+        ).displayDecimals
+      : activeConvention.displayDecimals;
+  const resultPipScale = result?.pipScale ?? activeConvention.pipScale;
+  const resultQuoteLabel =
+    result != null
+      ? conventionFor(
+          (PAIR_CONVENTIONS.some((item) => item.pair === result.pair)
+            ? result.pair
+            : form.pair) as NdfPair
+        ).quoteLabel
+      : activeConvention.quoteLabel;
+  const resultHolidayCaveat =
+    result?.holidayCaveat && result.holidayCaveat.trim() !== ''
+      ? result.holidayCaveat
+      : activeConvention.holidayCaveat;
+  const resultCalendar =
+    result?.calendarName ??
+    (form.pair === 'USD/CNY'
+      ? 'US SOFR + China IB'
+      : form.pair === 'USD/KRW'
+        ? 'US SOFR + South-Korean settlement'
+        : form.pair === 'USD/TWD'
+          ? 'US SOFR + Taiwan TSEC'
+          : 'US SOFR + Brazil settlement');
 
   const usdSummary = result?.usdCurve;
   const usdCurrency = usdSummary?.currency ?? 'USD';
@@ -312,11 +482,14 @@ export const NdfWorkbench: React.FC<NdfWorkbenchProps> = ({
     ? curveSourceLabel(usdSummary.curveReused)
     : 'Not yet priced';
 
+  const titlePair = form.pair.replace('/', ' / ');
+  const quoteCurrency = activeConvention.quoteCurrency;
+
   return (
     <div className="workbench-grid fx-forward-grid">
       <aside className="panel form-panel">
         <div className="panel-title-row">
-          <h2>USD / CNY NDF</h2>
+          <h2>{titlePair} NDF</h2>
           <span className="pill">Cash settlement · T+2 spot</span>
         </div>
 
@@ -363,7 +536,7 @@ export const NdfWorkbench: React.FC<NdfWorkbenchProps> = ({
                   key={preset.id}
                   type="button"
                   className="preset-chip"
-                  title={`${preset.description} · loads spot, contracted, market, notional and tenor; keeps your side; does not copy USD quotes — attach USD SOFR on Yield Curves`}
+                  title={`${preset.description} · loads pair, spot, contracted, market, notional and tenor; keeps your side; does not copy USD quotes — attach USD SOFR on Yield Curves`}
                   aria-label={`${preset.name}: ${preset.description}`}
                   onClick={() => applyPreset(preset)}
                 >
@@ -372,8 +545,11 @@ export const NdfWorkbench: React.FC<NdfWorkbenchProps> = ({
               ))}
             </div>
             <p className="form-note source-footnote">
-              Demo spot and NDF outrights are not CFETS or any live fix. China holiday
-              tables in the library currently end in 2025.
+              Demo spot and NDF outrights are illustrative and not{' '}
+              {activeConvention.fixSourceLabel} or any live fix.
+              {activeConvention.holidayCaveat
+                ? ` ${activeConvention.holidayCaveat}`
+                : ''}
             </p>
           </>
         )}
@@ -388,35 +564,41 @@ export const NdfWorkbench: React.FC<NdfWorkbenchProps> = ({
           <div className="discount-source">
             <div className="source-heading">
               <span className="source-label">Pair &amp; convention</span>
-              <span className="pill">CNY per USD</span>
+              <span className="pill">{activeConvention.quoteLabel}</span>
             </div>
             <div className="field-grid-2">
               <label>
                 Pair
-                <input
-                  className="fx-forward-locked-input"
-                  value="USD/CNY"
-                  readOnly
-                />
+                <select
+                  value={form.pair}
+                  onChange={(e) => selectPair(e.target.value as NdfPair)}
+                >
+                  {PAIR_CONVENTIONS.map((item) => (
+                    <option key={item.pair} value={item.pair}>
+                      {item.pair}
+                    </option>
+                  ))}
+                </select>
               </label>
               <label>
                 Quote
                 <input
                   className="fx-forward-locked-input"
-                  value="CNY per USD"
+                  value={activeConvention.quoteLabel}
                   readOnly
                 />
               </label>
             </div>
             <p className="source-note">
-              Quotation is <strong>CNY per USD</strong> — the opposite convention of the
-              USD/EUR tickets. Settlement currency is USD cash.
+              Quotation is <strong>{activeConvention.quoteLabel}</strong>. Settlement
+              currency is USD cash. Changing the pair loads that pair&apos;s illustrative
+              demo marks and clears the previous result; it does not copy curve pillars.
             </p>
           </div>
 
           <div className="field-grid-2">
             <label>
-              FX spot (CNY per USD)
+              FX spot ({activeConvention.quoteLabel})
               <input
                 type="number"
                 step="any"
@@ -490,7 +672,9 @@ export const NdfWorkbench: React.FC<NdfWorkbenchProps> = ({
             </div>
             <div className="analytics-cell">
               <span className="metric-k">Pip scale</span>
-              <span className="metric-v mono">× 10,000</span>
+              <span className="metric-v mono">
+                × {activeConvention.pipScale.toLocaleString('en-US')}
+              </span>
             </div>
           </div>
 
@@ -516,7 +700,7 @@ export const NdfWorkbench: React.FC<NdfWorkbenchProps> = ({
           <div className="discount-source">
             <div className="source-heading">
               <span className="source-label">Side (required)</span>
-              <span className="pill">USD versus CNY</span>
+              <span className="pill">USD versus {quoteCurrency}</span>
             </div>
             <div className="segmented cols-2 fx-forward-side">
               <button
@@ -524,22 +708,21 @@ export const NdfWorkbench: React.FC<NdfWorkbenchProps> = ({
                 className={form.side === 'BUY_USD' ? 'active' : ''}
                 onClick={() => selectSide('BUY_USD')}
               >
-                Buy USD / sell CNY
+                Buy USD / sell {quoteCurrency}
               </button>
               <button
                 type="button"
                 className={form.side === 'SELL_USD' ? 'active' : ''}
                 onClick={() => selectSide('SELL_USD')}
               >
-                Sell USD / buy CNY
+                Sell USD / buy {quoteCurrency}
               </button>
             </div>
             <p className="source-note">
-              Default: buy USD / sell CNY (s = +1). Changing the side clears the previous
-              result.
+              Default: buy USD / sell {quoteCurrency} (s = +1). Changing the side clears
+              the previous result.
             </p>
           </div>
-
 
           <button type="submit" className="primary-btn" disabled={loading || !canPrice}>
             {loading ? 'Pricing with JQuanlib…' : 'Price & Analyze NDF'}
@@ -594,7 +777,7 @@ export const NdfWorkbench: React.FC<NdfWorkbenchProps> = ({
                 <span className="prov-value mono">{usdCurveEnd}</span>
               </div>
               <div className="prov-item">
-                <span className="prov-label">Curve source</span>
+                <span className="prov-label">Source</span>
                 <span className="prov-value">{usdSource}</span>
               </div>
             </div>
@@ -603,7 +786,10 @@ export const NdfWorkbench: React.FC<NdfWorkbenchProps> = ({
               <div className="prov-item">
                 <span className="prov-label">FX quote</span>
                 <span className="prov-value mono">
-                  CNY per USD {fxSpot != null ? fmtFx(result?.fxSpot ?? fxSpot) : '—'}
+                  {resultQuoteLabel}{' '}
+                  {fxSpot != null
+                    ? fmtFx(result?.fxSpot ?? fxSpot, resultDecimals)
+                    : '—'}
                 </span>
               </div>
               <div className="prov-item">
@@ -629,11 +815,11 @@ export const NdfWorkbench: React.FC<NdfWorkbenchProps> = ({
         {!result && !loading && (
           <div className="panel empty-state">
             <div className="empty-kicker">NDF</div>
-            <h3>Price a cash-settled USD/CNY NDF</h3>
+            <h3>Price a cash-settled {form.pair} NDF</h3>
             <p>
               Attach a USD SOFR session on Yield Curves, set spot / contracted / market
-              NDF in <strong>CNY per USD</strong>, then Price &amp; Analyze. EUR is not
-              required.
+              NDF in <strong>{activeConvention.quoteLabel}</strong>, then Price &amp;
+              Analyze. EUR is not required.
             </p>
             <p className="form-note source-footnote">
               {loading ? 'Pricing with JQuanlib…' : 'Price & Analyze to run'}
@@ -661,16 +847,18 @@ export const NdfWorkbench: React.FC<NdfWorkbenchProps> = ({
                   {fmtSignedPips(result.marketPoints)}
                 </div>
                 <div className="metric-note">
-                  signed pips · (market − spot) × 10,000
+                  signed pips · (market − spot) ×{' '}
+                  {resultPipScale.toLocaleString('en-US')}
                 </div>
               </div>
               <div className="metric-tile">
                 <div className="metric-label">Contracted / Market</div>
                 <div className="metric-value mono">
-                  {fmtFx(result.contractedNdf)} / {fmtFx(result.marketNdf)}
+                  {fmtFx(result.contractedNdf, resultDecimals)} /{' '}
+                  {fmtFx(result.marketNdf, resultDecimals)}
                 </div>
                 <div className="metric-note">
-                  {result.sideLabel} · CNY per USD
+                  {result.sideLabel} · {resultQuoteLabel}
                 </div>
               </div>
             </div>
@@ -745,18 +933,26 @@ export const NdfWorkbench: React.FC<NdfWorkbenchProps> = ({
 
               <p className="form-note note-line">
                 {result.sideLabel} · contracted{' '}
-                <span className="mono">{fmtFx(result.contractedNdf)}</span> · market{' '}
-                <span className="mono">{fmtFx(result.marketNdf)}</span> · points{' '}
+                <span className="mono">
+                  {fmtFx(result.contractedNdf, resultDecimals)}
+                </span>{' '}
+                · market{' '}
+                <span className="mono">
+                  {fmtFx(result.marketNdf, resultDecimals)}
+                </span>{' '}
+                · points{' '}
                 <span className="mono">
                   {fmtSignedPips(result.marketPoints)} pips
                 </span>{' '}
-                · CNY per USD. NPV discounts the USD cash settlement on the value date.
+                · {resultQuoteLabel}. NPV discounts the USD cash settlement on the value
+                date.
               </p>
             </div>
 
             <SettlementTable
               rows={result.settlements}
               valueDate={result.valueDate}
+              displayDecimals={resultDecimals}
             />
 
             <div className="panel">
@@ -765,16 +961,16 @@ export const NdfWorkbench: React.FC<NdfWorkbenchProps> = ({
                 <span className="muted">Demo inputs</span>
               </div>
               <p className="form-note source-footnote">
-                No live FX feed: the {fmtFx(result.fxSpot)} CNY per USD spot,{' '}
-                {fmtFx(result.contractedNdf)} contracted NDF and{' '}
-                {fmtFx(result.marketNdf)} market mark are demo ticket inputs, not CFETS
-                or any live fix.
+                No live FX feed: the {fmtFx(result.fxSpot, resultDecimals)}{' '}
+                {resultQuoteLabel} spot,{' '}
+                {fmtFx(result.contractedNdf, resultDecimals)} contracted NDF and{' '}
+                {fmtFx(result.marketNdf, resultDecimals)} market mark are demo ticket
+                inputs, not {activeConvention.fixSourceLabel} or any live fix.
               </p>
               <p className="form-note source-footnote">
                 Discounting uses the USD SOFR session only; EUR is not required. Spot is
-                T+2 and value is spot + tenor on the joint US SOFR / China IB calendar.
-                China holiday tables in the library currently end in 2025, so 2026–2027
-                variable holidays may be incomplete.
+                T+2 and value is spot + tenor on the joint {resultCalendar} calendar.
+                {resultHolidayCaveat ? ` ${resultHolidayCaveat}` : ''}
               </p>
             </div>
           </>
