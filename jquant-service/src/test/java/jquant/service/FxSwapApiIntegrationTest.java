@@ -53,10 +53,11 @@ class FxSwapApiIntegrationTest {
         mockMvc.perform(get("/api/v1/system/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
-                .andExpect(jsonPath("$.modules.length()").value(12))
+                .andExpect(jsonPath("$.modules.length()").value(13))
                 .andExpect(jsonPath("$.modules[9]").value("fx-forward"))
                 .andExpect(jsonPath("$.modules[10]").value("sofr-capfloor"))
-                .andExpect(jsonPath("$.modules[11]").value("fx-swap"));
+                .andExpect(jsonPath("$.modules[11]").value("fx-swap"))
+                .andExpect(jsonPath("$.modules[12]").value("fx-ndf"));
 
         JsonNode presets = objectMapper.readTree(
                 mockMvc.perform(get("/api/v1/fx-swap/presets"))

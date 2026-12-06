@@ -1305,3 +1305,92 @@ export interface SofrCapFloorPreset extends PresetItem<SofrCapFloorRequest> {
   overnightIndex: string;
   demoFlatVol: number;
 }
+
+export type NdfSide = 'BUY_USD' | 'SELL_USD';
+
+/**
+ * Cash-settled USD/CNY NDF ticket. Spot and NDF outrights are CNY per USD.
+ * The workbench attaches the USD SOFR session and never copies curve pillars
+ * from the preset. EUR is not required.
+ */
+export interface NdfRequest {
+  evaluationDate: string;
+  /** Preset embeds a demo USD curve for API/Swagger; workbench replaces with session. */
+  usdCurve?: OisBootstrapRequest | null;
+  pair?: string | null;
+  settlementCurrency?: string | null;
+  quoteConvention?: string | null;
+  /** Required strictly positive CNY per USD spot. */
+  fxSpot?: number | null;
+  /** Required strictly positive contracted NDF outright in CNY per USD. */
+  contractedNdf?: number | null;
+  /** Required strictly positive market NDF outright in CNY per USD. */
+  marketNdf?: number | null;
+  side?: NdfSide | string;
+  usdNotional?: number | null;
+  tenor?: string | null;
+  /** Never sent by the workbench; the service locks spot T+2 + tenor. */
+  valueDate?: string | null;
+  fixingLagDays?: number | null;
+}
+
+export interface NdfCurveProvenance {
+  currency: string;
+  overnightIndex: string;
+  interpolation: string;
+  interpolatorTrait: string;
+  evaluationDate: string;
+  referenceDate: string;
+  curveEnd: string;
+  settlementDays: number;
+  curveDayCounter: string;
+  curveReused: boolean;
+}
+
+export interface NdfSettlementRow {
+  index: number;
+  fixingDate: string;
+  valueDate: string;
+  contractedNdf: number;
+  marketNdf: number;
+  settlementAmountUsd: number;
+}
+
+export interface NdfResponse {
+  evaluationDate: string;
+  pair: string;
+  settlementCurrency: string;
+  quoteConvention: string;
+  side: string;
+  sideLabel: string;
+  usdNotional: number;
+  tenor: string;
+  spotDate: string;
+  fixingDate: string;
+  valueDate: string;
+  fixingLagDays: number;
+  fxSpot: number;
+  contractedNdf: number;
+  marketNdf: number;
+  /** (contractedNdf - fxSpot) * 10,000, dimensionless pip count. */
+  contractedPoints: number;
+  /** (marketNdf - fxSpot) * 10,000, dimensionless pip count. */
+  marketPoints: number;
+  npvUsd: number;
+  undiscountedSettlementUsd: number;
+  usdDiscountFactor: number;
+  /** Exact engine label: "Cash Settlement". */
+  engine: string;
+  usdCurve: NdfCurveProvenance;
+  settlements: NdfSettlementRow[];
+  elapsedMs: number;
+  /** FX delta per +1% relative market NDF on book NPV (USD). */
+  fxDeltaUsd: number;
+  /** Parallel USD IR01 per +1bp continuous zero spread. */
+  ir01: number;
+}
+
+export interface NdfPreset extends PresetItem<NdfRequest> {
+  usdCurrency: string;
+  usdOvernightIndex: string;
+}

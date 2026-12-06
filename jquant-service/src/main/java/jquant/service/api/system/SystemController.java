@@ -33,6 +33,6 @@ public class SystemController {
                 System.getProperty("java.version"),
                 Instant.now(),
                 List.of("bonds", "options", "curves", "convertibles", "swaps", "swaptions", "cds",
-                        "equity-trs", "xccy", "fx-forward", "sofr-capfloor", "fx-swap"));
+                        "equity-trs", "xccy", "fx-forward", "sofr-capfloor", "fx-swap", "fx-ndf"));
     }
 }
