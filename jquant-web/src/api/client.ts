@@ -7,6 +7,9 @@ import type {
   ConvertibleAnalyzeRequest,
   ConvertibleAnalyzeResponse,
   EquityTrsPreset,
+  FrnPreset,
+  FrnRequest,
+  FrnResponse,
   EquityTrsRequest,
   EquityTrsResponse,
   EuropeanSwaptionRequest,
@@ -188,6 +191,14 @@ export const api = {
 
   analyzeOis: (payload: OisRequest) =>
     requestJson<OisResponse>('/api/v1/ois/analyze', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getFrnPresets: () => requestJson<FrnPreset[]>('/api/v1/frn/presets'),
+
+  analyzeFrn: (payload: FrnRequest) =>
+    requestJson<FrnResponse>('/api/v1/frn/analyze', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
