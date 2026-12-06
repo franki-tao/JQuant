@@ -46,7 +46,7 @@ import java.util.List;
  * must not be inverted. The official source-currency NPV is in EUR.
  *
  * <p>The USD curve is locked to USD + SOFR and the EUR curve to EUR + ESTR.
- * The EUR curve is a standalone ESTR OIS demo curve, not a cross-currency
+ * The preset may embed a demo EUR ESTR OIS curve; the workbench attaches the EUR ESTR session. Not a cross-currency
  * implied discount curve. Both curves are read through
  * {@link OisCurveCache#resolve}; no new cache is introduced and
  * {@code resolveUncached} is never called. The spot quote is a request-local
@@ -80,9 +80,11 @@ public class FxSwapPricingService {
     private static final String ENGINE = "Discounting " + (char) 0x00D7 + " 2";
     private static final String DEMO_DISCLAIMER =
             "Demo pricing only: FX spot, swap points and outrights are illustrative and not live "
-                    + "market data. The EUR curve is a standalone ESTR OIS demo, not a "
-                    + "cross-currency implied discount curve. This ticket is priced as two official "
-                    + "FxForward instruments (near + far), not FxSwapRateHelper.";
+                    + "market data. The preset payload embeds a demo EUR ESTR OIS curve for "
+                    + "API/Swagger clients; the workbench attaches the EUR ESTR session curve "
+                    + "from Yield Curves, not a cross-currency implied discount curve. This "
+                    + "ticket is priced as two official FxForward instruments (near + far), not "
+                    + "FxSwapRateHelper.";
 
     private final QuantExecutionGuard executionGuard;
     private final OisCurveCache oisCurveCache;
@@ -612,10 +614,12 @@ public class FxSwapPricingService {
                         "Demo spot-starting USD/EUR 3M FX swap at FX %.2f USD per EUR with "
                                 + "near outright %.2f and far swap points %.0f pips "
                                 + "(far outright %.2f). The ticket is two official FxForward "
-                                + "instruments (near + far), not FxSwapRateHelper. The EUR curve "
-                                + "is a standalone ESTR OIS demo, not a cross-currency implied "
-                                + "discount curve. %s Attach the USD SOFR session curve before "
-                                + "analyzing.",
+                                + "instruments (near + far), not FxSwapRateHelper. The preset "
+                                + "payload embeds a demo EUR ESTR OIS curve for API/Swagger "
+                                + "clients; the workbench attaches the EUR ESTR session curve "
+                                + "from Yield Curves, not a cross-currency implied discount "
+                                + "curve. %s Attach the USD SOFR and EUR ESTR session curves "
+                                + "before analyzing.",
                         DEFAULT_FX_SPOT,
                         DEFAULT_NEAR_OUTRIGHT,
                         DEFAULT_FAR_POINTS,

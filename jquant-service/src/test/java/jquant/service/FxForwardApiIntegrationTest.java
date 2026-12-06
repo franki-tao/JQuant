@@ -72,14 +72,14 @@ class FxForwardApiIntegrationTest {
                 .andExpect(jsonPath("$[0].description").value(
                         org.hamcrest.Matchers.containsString("FX 1.10 USD per EUR")))
                 .andExpect(jsonPath("$[0].description").value(
-                        org.hamcrest.Matchers.containsString("standalone ESTR OIS demo")))
+                        org.hamcrest.Matchers.containsString("embeds a demo EUR ESTR")))
                 .andExpect(jsonPath("$[0].description").value(
                         org.hamcrest.Matchers.containsString(
                                 "not a cross-currency implied discount curve")))
                 .andExpect(jsonPath("$[0].description").value(
                         org.hamcrest.Matchers.containsString("not live market data")))
                 .andExpect(jsonPath("$[0].description").value(
-                        org.hamcrest.Matchers.containsString("Attach the USD SOFR session curve")))
+                        org.hamcrest.Matchers.containsString("Attach the USD SOFR and EUR ESTR session curves")))
                 .andExpect(jsonPath("$[0].request.evaluationDate").value("2026-12-01"))
                 .andExpect(jsonPath("$[0].request.fxSpot").value(DEMO_FX_SPOT))
                 .andExpect(jsonPath("$[0].request.fxQuoteConvention").value("DOMESTIC_PER_FOREIGN"))

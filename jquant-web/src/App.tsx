@@ -7,20 +7,35 @@ import type { HealthResponse, OisBootstrapRequest } from './types/api';
 
 /**
  * App layout shell: brand, grouped menu and the Swagger / JVM cluster stay
- * mounted across route changes. The session curve and health state therefore
- * survive navigation and are handed to child routes through the Outlet.
+ * mounted across route changes. Dual USD SOFR / EUR ESTR session curves and
+ * health state therefore survive navigation and are handed to child routes
+ * through the Outlet.
  */
 export const App: React.FC = () => {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [offline, setOffline] = useState(false);
-  // Last curve definition that actually bootstrapped successfully in the
-  // Yield Curves tab. Only a successful POST updates this session curve;
-  // dirty, un-bootstrapped edits never replace it.
-  const [bootstrappedCurve, setBootstrappedCurve] =
+  // Last USD SOFR / EUR ESTR definitions that actually bootstrapped
+  // successfully in Yield Curves. Only a successful POST of the matching
+  // currency+index updates that slot; dirty edits never replace it. GBP and
+  // other bootstraps chart locally and do not write either FX session slot.
+  const [bootstrappedUsdCurve, setBootstrappedUsdCurve] =
+    useState<OisBootstrapRequest | null>(null);
+  const [bootstrappedEurCurve, setBootstrappedEurCurve] =
     useState<OisBootstrapRequest | null>(null);
 
   const handleCurveBootstrapped = (request: OisBootstrapRequest) => {
-    setBootstrappedCurve(JSON.parse(JSON.stringify(request)) as OisBootstrapRequest);
+    const clone = JSON.parse(JSON.stringify(request)) as OisBootstrapRequest;
+    const currency = clone.currency.trim().toUpperCase();
+    const index = clone.overnightIndex.trim().toUpperCase();
+    if (currency === 'USD' && index === 'SOFR') {
+      setBootstrappedUsdCurve(clone);
+      return;
+    }
+    if (currency === 'EUR' && index === 'ESTR') {
+      setBootstrappedEurCurve(clone);
+      return;
+    }
+    // GBP / other: chart-only on the Curves page; do not touch session slots.
   };
 
   useEffect(() => {
@@ -34,7 +49,8 @@ export const App: React.FC = () => {
   }, []);
 
   const shellContext: ShellContext = {
-    bootstrappedCurve,
+    bootstrappedUsdCurve,
+    bootstrappedEurCurve,
     onCurveBootstrapped: handleCurveBootstrapped,
   };
 

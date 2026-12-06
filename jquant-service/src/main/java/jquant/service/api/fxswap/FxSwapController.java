@@ -17,7 +17,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/fx-swap")
 @Tag(name = "FX Swap", description = "Spot-starting USD/EUR FX swap on the session USD SOFR curve "
-        + "and a standalone EUR ESTR demo curve; priced as two official FxForwards (near + far), "
+        + "and a session EUR ESTR curve; priced as two official FxForwards (near + far), "
         + "not FxSwapRateHelper. Spot, outrights and swap points are USD per EUR")
 public class FxSwapController {
 
@@ -30,7 +30,7 @@ public class FxSwapController {
     @GetMapping("/presets")
     @Operation(summary = "List curated spot-starting USD/EUR FX swap templates",
             description = "Returns demo tickets. FX spot, swap points and outrights are not live "
-                    + "market data; attach the USD SOFR session curve before analyzing.")
+                    + "market data; attach the USD SOFR and EUR ESTR session curves before analyzing.")
     public List<FxSwapPreset> presets() {
         return fxSwapPricingService.presets();
     }
@@ -39,7 +39,7 @@ public class FxSwapController {
     @Operation(summary = "Price a spot-starting USD/EUR FX swap",
             description = "Prices as two official FxForward instruments (near + far) with opposite "
                     + "sides and the same EUR source notional, on the session USD SOFR curve and the "
-                    + "request's standalone EUR ESTR OIS demo curve. Official source = EUR and target "
+                    + "request EUR ESTR curve (workbench session or embedded demo for API/Swagger clients). Official source = EUR and target "
                     + "= USD, so spot, outrights and swap points are USD per EUR; NPV is returned in "
                     + "USD (book) and EUR, with near and far leg contributions. The spot date is T+2, "
                     + "near = spot and far = spot + far tenor on the joint US SOFR / TARGET calendar. "

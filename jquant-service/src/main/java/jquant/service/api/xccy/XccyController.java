@@ -17,7 +17,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/xccy")
 @Tag(name = "Cross-Currency Basis", description = "USD SOFR / EUR ESTR overnight basis swap, "
-        + "constant-notional or mark-to-market, on a session USD SOFR curve and an EUR ESTR demo curve")
+        + "constant-notional or mark-to-market, on session USD SOFR and session EUR ESTR curves")
 public class XccyController {
 
     private final XccyPricingService xccyPricingService;
@@ -29,7 +29,7 @@ public class XccyController {
     @GetMapping("/presets")
     @Operation(summary = "List curated XCCY basis swap templates",
             description = "Returns demo tickets. FX spot and basis levels are not live market data; "
-                    + "attach the USD SOFR session curve before analyzing.")
+                    + "attach the USD SOFR and EUR ESTR session curves before analyzing.")
     public List<XccyPreset> presets() {
         return xccyPricingService.presets();
     }

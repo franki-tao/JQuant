@@ -41,7 +41,7 @@ import java.util.List;
  * target-currency NPV in USD.
  *
  * <p>The USD curve is locked to USD + SOFR and the EUR curve to EUR + ESTR.
- * The EUR curve is a standalone ESTR OIS demo curve, not a cross-currency
+ * The preset may embed a demo EUR ESTR OIS curve; the workbench attaches the EUR ESTR session. Not a cross-currency
  * implied discount curve. Both curves are read through
  * {@link OisCurveCache#resolve}; no new cache is introduced and
  * {@code resolveUncached} is never called. The spot quote is a request-local
@@ -513,10 +513,11 @@ public class FxForwardPricingService {
                 "USD/EUR 3M FX forward demo",
                 String.format(
                         "Demo USD/EUR outright FX forward at FX %.2f USD per EUR and "
-                                + "contracted outright %.2f. The EUR curve is a standalone "
-                                + "ESTR OIS demo, not a cross-currency implied discount "
-                                + "curve. %s Attach the USD SOFR session curve before "
-                                + "analyzing.",
+                                + "contracted outright %.2f. The preset payload embeds a demo "
+                                + "EUR ESTR OIS curve for API/Swagger clients; the workbench "
+                                + "attaches the EUR ESTR session curve from Yield Curves, not "
+                                + "a cross-currency implied discount curve. %s Attach the USD "
+                                + "SOFR and EUR ESTR session curves before analyzing.",
                         DEFAULT_FX_SPOT,
                         DEFAULT_CONTRACTED_FORWARD,
                         DEMO_DISCLAIMER),

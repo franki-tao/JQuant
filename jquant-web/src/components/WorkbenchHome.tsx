@@ -8,11 +8,12 @@ import { useShellContext } from '../nav/shell';
  * marketing landing page and not another tab row.
  */
 export const WorkbenchHome: React.FC = () => {
-  const { bootstrappedCurve } = useShellContext();
+  const { bootstrappedUsdCurve, bootstrappedEurCurve } = useShellContext();
   const productCount = NAV_GROUPS.reduce(
     (count, group) => count + group.items.length,
     0
   );
+  const hasSession = bootstrappedUsdCurve != null || bootstrappedEurCurve != null;
 
   return (
     <div className="workbench-home">
@@ -21,20 +22,27 @@ export const WorkbenchHome: React.FC = () => {
           <div className="empty-kicker">Pricing studio</div>
           <h1 className="home-title">Choose a desk</h1>
           <p className="home-sub muted">
-            {productCount} workbenches grouped by desk. The session curve stays
-            attached across navigation.
+            {productCount} workbenches grouped by desk. USD SOFR and EUR ESTR
+            session curves stay attached across navigation.
           </p>
         </div>
-        {bootstrappedCurve && (
-          <span className="home-session-chip">
-            <span className="home-session-dot" />
-            Session curve ·{' '}
-            <span className="mono">
-              {bootstrappedCurve.currency} {bootstrappedCurve.overnightIndex}
-            </span>{' '}
-            · as of{' '}
-            <span className="mono">{bootstrappedCurve.evaluationDate}</span>
-          </span>
+        {hasSession && (
+          <div className="home-session-row">
+            {bootstrappedUsdCurve && (
+              <span className="home-session-chip home-session-chip-usd">
+                <span className="home-session-dot home-session-dot-usd" />
+                USD SOFR · as of{' '}
+                <span className="mono">{bootstrappedUsdCurve.evaluationDate}</span>
+              </span>
+            )}
+            {bootstrappedEurCurve && (
+              <span className="home-session-chip home-session-chip-eur">
+                <span className="home-session-dot home-session-dot-eur" />
+                EUR ESTR · as of{' '}
+                <span className="mono">{bootstrappedEurCurve.evaluationDate}</span>
+              </span>
+            )}
+          </div>
         )}
       </div>
 

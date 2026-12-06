@@ -17,7 +17,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/fx-forward")
 @Tag(name = "FX Forward", description = "Outright USD/EUR FX forward on the session USD SOFR curve "
-        + "and a standalone EUR ESTR demo curve; spot, contracted and fair forwards are USD per EUR")
+        + "and a session EUR ESTR curve; spot, contracted and fair forwards are USD per EUR")
 public class FxForwardController {
 
     private final FxForwardPricingService fxForwardPricingService;
@@ -29,15 +29,15 @@ public class FxForwardController {
     @GetMapping("/presets")
     @Operation(summary = "List curated USD/EUR FX forward templates",
             description = "Returns demo tickets. FX spot and contracted forwards are not live market "
-                    + "data; attach the USD SOFR session curve before analyzing.")
+                    + "data; attach the USD SOFR and EUR ESTR session curves before analyzing.")
     public List<FxForwardPreset> presets() {
         return fxForwardPricingService.presets();
     }
 
     @PostMapping("/analyze")
     @Operation(summary = "Price an outright USD/EUR FX forward",
-            description = "Prices on the session USD SOFR curve and the request's standalone EUR ESTR "
-                    + "OIS demo curve. Official source = EUR and target = USD, so spot, contracted and "
+            description = "Prices on the session USD SOFR curve and the request EUR ESTR curve "
+                    + "(workbench session or embedded demo for API/Swagger clients). Official source = EUR and target = USD, so spot, contracted and "
                     + "fair forwards are USD per EUR; NPV is returned in USD (book) and EUR. The spot "
                     + "date is T+2 and the value date is spot + tenor on the joint US SOFR / TARGET "
                     + "calendar.")

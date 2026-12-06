@@ -10,7 +10,7 @@ import java.time.LocalDate;
         + "so spot, near/far outrights and swap points are USD per EUR and the book NPV is reported in "
         + "USD. Priced as two official FxForward instruments (near + far) with opposite sides and the "
         + "same EUR source notional. The USD curve must be USD + SOFR; the EUR curve must be EUR + ESTR "
-        + "and is a standalone OIS demo, not a cross-currency implied discount curve.")
+        + "and is an EUR ESTR OIS curve (session or embedded demo), not a cross-currency implied discount curve.")
 public record FxSwapRequest(
         @Schema(description = "Valuation date. Must match both curve as-of dates.", example = "2026-12-01")
         @NotNull LocalDate evaluationDate,
@@ -19,8 +19,8 @@ public record FxSwapRequest(
                 + "discount the USD delivery legs. There is no flat discount fallback.")
         OisBootstrapRequest usdCurve,
 
-        @Schema(description = "Required source / EUR discount curve: EUR + ESTR. A standalone ESTR "
-                + "OIS demo curve, not a cross-currency implied discount curve.")
+        @Schema(description = "Required source / EUR discount curve: EUR + ESTR (workbench session or "
+                + "embedded demo for API/Swagger clients); not a cross-currency implied discount curve.")
         OisBootstrapRequest eurCurve,
 
         @Schema(description = "FX spot in USD per EUR (target per source). Required and strictly "
