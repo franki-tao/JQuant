@@ -56,7 +56,7 @@ On Windows, start the workbench with `start-jquant.bat` in the repository root. 
 - Workbench UI: <http://localhost:5173>
 - Swagger / OpenAPI: <http://localhost:8080/swagger-ui.html>
 
-A step-by-step English walkthrough of the menu home, the FX desk, and the original labs, with screenshots and the demo results, is in the [Workbench Tutorial](docs/workbench-tutorial.md).
+A step-by-step English walkthrough of the fifteen workbenches — Curves, Rates, Credit, Equity, FX, and Labs — with screenshots and the demo results, is in the [Workbench Tutorial](docs/workbench-tutorial.md).
 
 ## Tests
 
