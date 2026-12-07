@@ -17,8 +17,19 @@ if errorlevel 1 (
     exit /b 1
 )
 
-if not exist "%ROOT%jquant-web\node_modules" (
-    echo [2/4] Installing frontend dependencies...
+set "NEED_NPM_INSTALL=0"
+if not exist "%ROOT%jquant-web\node_modules" set "NEED_NPM_INSTALL=1"
+if exist "%ROOT%jquant-web\package-lock.json" (
+    if not exist "%ROOT%jquant-web\node_modules\.package-lock.json" (
+        set "NEED_NPM_INSTALL=1"
+    ) else (
+        fc /b "%ROOT%jquant-web\package-lock.json" "%ROOT%jquant-web\node_modules\.package-lock.json" >nul 2>&1
+        if errorlevel 1 set "NEED_NPM_INSTALL=1"
+    )
+)
+
+if "%NEED_NPM_INSTALL%"=="1" (
+    echo [2/4] Syncing frontend dependencies...
     call npm --prefix "%ROOT%jquant-web" install
     if errorlevel 1 (
         echo [ERROR] npm install failed. Please check Node.js setup.
@@ -26,7 +37,7 @@ if not exist "%ROOT%jquant-web\node_modules" (
         exit /b 1
     )
 ) else (
-    echo [2/4] Frontend dependencies already installed.
+    echo [2/4] Frontend dependencies are up to date.
 )
 
 echo [3/4] Starting Spring Boot backend (port 8080) and Vite frontend (port 5173)...
