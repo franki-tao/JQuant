@@ -5,6 +5,8 @@
  */
 
 export type ActiveTab =
+  | 'cny-curves'
+  | 'cgb-futures'
   | 'portfolio'
   | 'curves'
   | 'convertibles'
@@ -83,6 +85,24 @@ export const NAV_GROUPS: NavGroup[] = [
         label: 'SOFR Cap/Floor',
         path: '/rates/sofr-capfloor',
         description: 'Compounded overnight cap or floor',
+      },
+    ],
+  },
+  {
+    id: 'china',
+    label: 'China',
+    items: [
+      {
+        tab: 'cny-curves',
+        label: 'CNY Swap Curves',
+        path: '/china/curves',
+        description: 'FR007 and Shibor 3M discount factors, zero rates and forwards',
+      },
+      {
+        tab: 'cgb-futures',
+        label: 'CGB Futures',
+        path: '/china/futures',
+        description: 'TS, TF, T and TL delivery baskets, basis and implied repo',
       },
     ],
   },

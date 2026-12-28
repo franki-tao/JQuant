@@ -6,7 +6,8 @@ import jquant.time.Weekday;
 import jquant.time.impl.CalendarImpl;
 
 import java.util.Arrays;
-import java.util.HashSet;
+import java.util.Comparator;
+import java.util.TreeSet;
 import java.util.Set;
 
 public class IbImpl extends CalendarImpl {
@@ -169,9 +170,17 @@ public class IbImpl extends CalendarImpl {
             new Date(8, Month.FEBRUARY, 2025),
             new Date(27, Month.APRIL, 2025),
             new Date(28, Month.SEPTEMBER, 2025),
-            new Date(11, Month.OCTOBER, 2025)};
+            new Date(11, Month.OCTOBER, 2025),
+            // 2026
+            new Date(4, Month.JANUARY, 2026),
+            new Date(14, Month.FEBRUARY, 2026),
+            new Date(28, Month.FEBRUARY, 2026),
+            new Date(9, Month.MAY, 2026),
+            new Date(20, Month.SEPTEMBER, 2026),
+            new Date(10, Month.OCTOBER, 2026)};
 
-    public static final Set<Date> workWeekends = new HashSet<Date>();
+    // Date is mutable and has identity equality. Compare calendar dates by serial number.
+    public static final Set<Date> workWeekends = new TreeSet<>(Comparator.comparingInt(Date::serialNumber));
     static {
         workWeekends.addAll(Arrays.asList(workingWeekends));
     }

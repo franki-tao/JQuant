@@ -17,8 +17,7 @@ import static jquant.math.CommonUtil.QL_FAIL;
     <li>National Day, one week from October 1st</li>
     </ul>
 
-    Other holidays for which no rule is given (data available for
-    2004-2019 only):
+    Other holidays for which no rule is given (data available through 2026):
     <ul>
     <li>Chinese New Year</li>
     <li>Ching Ming Festival</li>

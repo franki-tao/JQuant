@@ -1,0 +1,20 @@
+.cn-desk, .cn-results {display:grid; grid-template-columns:minmax(0,1fr); gap:16px; align-items:start}
+.cn-curve {grid-template-columns:330px minmax(0,1fr)}
+.cn-desk fieldset {min-width:0; border:none; padding:0; margin:0}
+.cn-desk .preset-row {margin:0}
+.cn-desk .muted, .cn-desk details {font-size:12px; line-height:1.55}
+.cn-desk summary {cursor:pointer; color:var(--cyan); margin-top:14px}
+.cn-desk .data-table {white-space:nowrap}
+.cn-desk .data-table:not(.cn-input) :is(th,td):not(:first-child) {text-align:right}
+.cn-quotes {display:grid; grid-template-columns:1fr 1.4fr 32px; gap:8px}
+.cn-metrics, .cn-terms {display:grid; grid-template-columns:repeat(auto-fit,minmax(156px,1fr)); gap:12px}
+.cn-metrics .kpi-value {font-size:17px; overflow-wrap:anywhere}
+.cn-actions {display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px}
+.cn-actions .primary-btn {width:auto; padding:9px 20px}
+.cn-input input[type=text] {width:100%; border-radius:8px; padding:7px 9px; font:12.5px var(--font-mono);
+  color:var(--text); background:#09101d; border:1px solid var(--border)}
+.cn-input input {min-width:95px}
+.cn-input input[type=date] {min-width:148px}
+.cn-input select {min-width:125px}
+.cn-desk button:disabled {opacity:.5; cursor:default}
+@media (max-width:1000px) {.cn-curve {grid-template-columns:minmax(0,1fr)}}

@@ -19,6 +19,14 @@ public class SseImpl extends CalendarImpl {
         int y = date.year();
 
         return !isWeekend(w)
+                // QuantLib China calendar, 2026 exchange closures
+                && (y != 2026 || !((m == Month.JANUARY && d == 2)
+                    || (m == Month.FEBRUARY && ((d >= 16 && d <= 20) || d == 23))
+                    || (m == Month.APRIL && d == 6)
+                    || (m == Month.MAY && (d == 1 || d == 4 || d == 5))
+                    || (m == Month.JUNE && d == 19)
+                    || (m == Month.SEPTEMBER && d == 25)
+                    || (m == Month.OCTOBER && d <= 7)))
                 // New Year's Day
                 && (d != 1 || m != Month.JANUARY)
                 && (y != 2005 || d != 3 || m != Month.JANUARY)

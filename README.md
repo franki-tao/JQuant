@@ -58,6 +58,8 @@ On Windows, start the workbench with `start-jquant.bat` in the repository root. 
 
 The [Workbench Tutorial](docs/workbench-tutorial.md) covers Curves, Rates, Credit, Equity, FX and Labs. Open **Risk → Portfolio Risk** to revalue a book under one USD/EUR market snapshot. The [portfolio guide](docs/portfolio-risk.md) explains snapshot replay, risk measures and the API.
 
+Under **China**, open **CNY Swap Curves** for FR007 and Shibor 3M calibration or **CGB Futures** for TS, TF, T and TL delivery analysis. The [China desk guide](docs/china-rates.md) covers API examples, units, calendar coverage and model assumptions.
+
 ## Tests
 
 As of 3 December 2026, 14:36 Asia/Shanghai, the JQuanlib full suite is **1100/0/0/0**. Official cases are ported under official method names; expected values and tolerances are not relaxed. Official relative-comparison macros are treated as percentage-relative.
