@@ -56,7 +56,7 @@ On Windows, start the workbench with `start-jquant.bat` in the repository root. 
 - Workbench UI: <http://localhost:5173>
 - Swagger / OpenAPI: <http://localhost:8080/swagger-ui.html>
 
-A step-by-step English walkthrough of the fifteen workbenches — Curves, Rates, Credit, Equity, FX, and Labs — with screenshots and the demo results, is in the [Workbench Tutorial](docs/workbench-tutorial.md).
+The [Workbench Tutorial](docs/workbench-tutorial.md) covers Curves, Rates, Credit, Equity, FX and Labs. Open **Risk → Portfolio Risk** to revalue a book under one USD/EUR market snapshot. The [portfolio guide](docs/portfolio-risk.md) explains snapshot replay, risk measures and the API.
 
 ## Tests
 

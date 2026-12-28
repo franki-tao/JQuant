@@ -4,7 +4,7 @@ import { NAV_GROUPS } from '../nav/groups';
 import { useShellContext } from '../nav/shell';
 
 /**
- * Menu home at `/`. A pricing-studio directory of the six desks, not a
+ * Menu home at `/`. A pricing-studio directory of the desks, not a
  * marketing landing page and not another tab row.
  */
 export const WorkbenchHome: React.FC = () => {

@@ -123,8 +123,15 @@ const ConvertiblesRoute: React.FC = () => <ConvertibleCallableLab />;
 
 const OptionsRoute: React.FC = () => <OptionLab />;
 
+const PortfolioWorkbench = React.lazy(() => import('./components/PortfolioWorkbench'));
+
 /** Route element per catalog tab. The Record makes a dropped tab a type error. */
 export const ROUTE_ELEMENTS: Record<ActiveTab, React.ReactElement> = {
+  portfolio: (
+    <React.Suspense fallback={<div className="panel">Loading portfolio…</div>}>
+      <PortfolioWorkbench />
+    </React.Suspense>
+  ),
   curves: <YieldCurvesRoute />,
   bonds: <BondsRoute />,
   frn: <FrnRoute />,

@@ -5,6 +5,7 @@
  */
 
 export type ActiveTab =
+  | 'portfolio'
   | 'curves'
   | 'convertibles'
   | 'bonds'
@@ -142,6 +143,18 @@ export const NAV_GROUPS: NavGroup[] = [
         label: 'FX Option',
         path: '/fx/fx-option',
         description: 'USD/EUR European FX option (Garman–Kohlhagen)',
+      },
+    ],
+  },
+  {
+    id: 'risk',
+    label: 'Risk',
+    items: [
+      {
+        tab: 'portfolio',
+        label: 'Portfolio Risk',
+        path: '/risk/portfolio',
+        description: 'Snapshot replay, position risk and stress P&L',
       },
     ],
   },

@@ -280,7 +280,7 @@ public class FxForwardPricingService {
         };
     }
 
-    private static Calendar jointCalendar() {
+    public static Calendar jointCalendar() {
         return new JointCalendar(
                 new UnitedStates(UnitedStates.Market.SOFR), new Target());
     }

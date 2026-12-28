@@ -503,17 +503,10 @@ public class FxOptionPricingService {
         }
     }
 
-    private static Priced priceOnce(
-            Date evaluationDate,
-            Date expiryDate,
-            Date deliveryDate,
-            YieldTermStructure usdCurve,
-            YieldTermStructure eurCurve,
-            double fxSpot,
-            double volatility,
-            double strike,
-            String optionType,
-            double scale) {
+    /** Shared with the portfolio pricer. The option exercises on expiry. */
+    public static EuropeanOption europeanOption(Date evaluationDate, Date expiryDate,
+                                                YieldTermStructure usdCurve, YieldTermStructure eurCurve,
+                                                double fxSpot, double volatility, double strike, Option.Type type) {
         SimpleQuote spotQuote = new SimpleQuote(fxSpot);
         SimpleQuote volQuote = new SimpleQuote(volatility);
         BlackVolTermStructure volTS = new BlackConstantVol(
@@ -530,13 +523,26 @@ public class FxOptionPricingService {
                 new EulerDiscretization(),
                 false);
 
-        Option.Type type = CALL.equals(optionType)
-                ? Option.Type.Call : Option.Type.Put;
         PlainVanillaPayoff payoff = new PlainVanillaPayoff(type, strike);
         EuropeanExercise exercise = new EuropeanExercise(expiryDate);
         EuropeanOption option = new EuropeanOption(payoff, exercise);
         option.setPricingEngine(new AnalyticEuropeanEngine(process));
+        return option;
+    }
 
+    private static Priced priceOnce(
+            Date evaluationDate,
+            Date expiryDate,
+            Date deliveryDate,
+            YieldTermStructure usdCurve,
+            YieldTermStructure eurCurve,
+            double fxSpot,
+            double volatility,
+            double strike,
+            String optionType,
+            double scale) {
+        EuropeanOption option = europeanOption(evaluationDate, expiryDate, usdCurve, eurCurve,
+                fxSpot, volatility, strike, CALL.equals(optionType) ? Option.Type.Call : Option.Type.Put);
         double unitNpv = finite(option.NPV(), "FX option unit NPV");
         double unitDelta = finite(option.delta(), "FX option unit delta");
         double unitGamma = finite(option.gamma(), "FX option unit gamma");

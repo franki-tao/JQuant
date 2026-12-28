@@ -209,6 +209,17 @@ public class BondPricingService {
                 curve.quotes());
     }
 
+    public static FixedRateBond fixedRateBond(Date issueDate, Date maturityDate, Frequency frequency,
+                                             Calendar calendar, DayCounter dayCounter,
+                                             BusinessDayConvention bdc, int settlementDays,
+                                             double faceAmount, double couponRate, double redemption) {
+        Schedule schedule = new Schedule(issueDate, maturityDate, new Period(frequency), calendar,
+                BusinessDayConvention.UNADJUSTED, BusinessDayConvention.UNADJUSTED,
+                DateGenerationRule.BACKWARD, false, new Date(), new Date());
+        return new FixedRateBond(settlementDays, faceAmount, schedule, new double[]{couponRate},
+                dayCounter, bdc, redemption, issueDate);
+    }
+
     private FixedRateBondResponse computeFixedRateBond(
             FixedRateBondRequest req,
             DiscountMode mode,
@@ -227,27 +238,8 @@ public class BondPricingService {
         Compounding compounding = QuantTypeMapper.toCompounding(req.compounding());
         BusinessDayConvention bdc = QuantTypeMapper.toBusinessDayConvention(req.businessDayConvention());
 
-        Schedule schedule = new Schedule(
-                issueDate,
-                maturityDate,
-                new Period(frequency),
-                calendar,
-                BusinessDayConvention.UNADJUSTED,
-                BusinessDayConvention.UNADJUSTED,
-                DateGenerationRule.BACKWARD,
-                false,
-                new Date(),
-                new Date());
-
-        FixedRateBond bond = new FixedRateBond(
-                req.settlementDays(),
-                req.faceAmount(),
-                schedule,
-                new double[]{req.couponRate()},
-                dayCounter,
-                bdc,
-                req.redemption(),
-                issueDate);
+        FixedRateBond bond = fixedRateBond(issueDate, maturityDate, frequency, calendar, dayCounter,
+                bdc, req.settlementDays(), req.faceAmount(), req.couponRate(), req.redemption());
 
         YieldTermStructure discountCurve;
         RelinkableHandle<YieldTermStructure> curveHandle;
