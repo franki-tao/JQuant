@@ -56,9 +56,7 @@ On Windows, start the workbench with `start-jquant.bat` in the repository root. 
 - Workbench UI: <http://localhost:5173>
 - Swagger / OpenAPI: <http://localhost:8080/swagger-ui.html>
 
-The [Workbench Tutorial](docs/workbench-tutorial.md) covers Curves, Rates, Credit, Equity, FX and Labs. Open **Risk → Portfolio Risk** to revalue a book under one USD/EUR market snapshot. The [portfolio guide](docs/portfolio-risk.md) explains snapshot replay, risk measures and the API.
-
-Under **China**, open **CNY Swap Curves** for FR007 and Shibor 3M calibration or **CGB Futures** for TS, TF, T and TL delivery analysis. The [China desk guide](docs/china-rates.md) covers API examples, units, calendar coverage and model assumptions.
+The [Workbench Tutorial](docs/workbench-tutorial.md) covers all eight desks. See [Portfolio Risk and market snapshots](docs/workbench-tutorial.md#17-portfolio-risk-and-market-snapshots) for snapshot replay and scenario analysis, [CNY Swap Curves](docs/workbench-tutorial.md#18-cny-swap-curves) for FR007 and Shibor 3M calibration, and [CGB Futures](docs/workbench-tutorial.md#19-cgb-futures) for TS, TF, T and TL delivery analysis.
 
 ## Tests
 

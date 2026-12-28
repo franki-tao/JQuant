@@ -22,6 +22,10 @@ This is a short operation guide for the workbench. The landing page at `/` is a 
 - [14. FX Swap](#14-fx-swap)
 - [15. NDF](#15-ndf)
 - [16. FX Option](#16-fx-option)
+- [17. Portfolio Risk and market snapshots](#17-portfolio-risk-and-market-snapshots)
+- [18. CNY Swap Curves](#18-cny-swap-curves)
+- [19. CGB Futures](#19-cgb-futures)
+  - [China desk API examples](#china-desk-api-examples)
 
 ## Launch the workbench
 
@@ -29,7 +33,7 @@ You need **JDK 17**, **Maven**, and **Node.js**.
 
 From the repository root on Windows, run `start-jquant.bat`. It installs JQuanlib into the local Maven repository if needed, starts the Spring Boot backend on port 8080 and the Vite UI on port 5173, then opens [http://localhost:5173](http://localhost:5173). Swagger / OpenAPI is at [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html).
 
-The browser opens at the menu home (`/`). From there, or from the grouped header (Curves, Rates, Credit, Equity, FX, Labs), you can open a product. The overview below is the **Yield Curves** ticket after both the USD SOFR and EUR ESTR session curves have been bootstrapped; the current header and menu home are shown in the next section.
+The browser opens at the menu home (`/`). Choose a product there or from the grouped header. The overview below shows **Yield Curves** with both the USD SOFR and EUR ESTR sessions attached. Earlier screenshots show the desk layout at the time each product was introduced.
 
 ![JQuant Workbench on Yield Curves, with USD SOFR and EUR ESTR session pills attached](assets/workbench-tutorial/00-tabs-overview.png)
 
@@ -37,7 +41,20 @@ The browser opens at the menu home (`/`). From there, or from the grouped header
 
 ## Menu home & navigation
 
-The menu home at `/` is a pricing-studio directory, not another tab row. Fifteen workbenches are grouped by desk: **Curves** (Yield Curves); **Rates** (Fixed-Rate Bonds, FRN, OIS, Swaptions, SOFR Cap/Floor); **Credit** (CDS); **Equity** (Equity TRS); **FX** (XCCY, FX Forward, FX Swap, NDF, FX Option); and **Labs** (Convertibles, Option Engine Lab). A click opens that product's route — for example `/fx/xccy` or `/fx/fx-option`. The JQ brand in the header returns home. The grouped header nav switches pages without dropping the session curves. Yield Curves publishes two slots — **USD SOFR** and **EUR ESTR** — and both stay attached when you move between desks. XCCY, FX Forward, FX Swap, and FX Option require both sessions, with matching as-of dates. The NDF ticket binds the USD SOFR slot only; EUR is not required. The OIS ticket binds only the selected currency's session (USD SOFR or EUR ESTR); it does not require both. The FRN ticket binds the USD SOFR slot only. The other Rates tickets, plus Credit and Equity, also bind the USD SOFR slot only.
+The menu home at `/` groups 18 workbenches across eight desks. Select a product to open its page, or use the JQ logo to return home. The grouped header keeps your session curves attached as you move between desks.
+
+| Desk | Workbenches |
+| --- | --- |
+| Curves | Yield Curves |
+| Rates | Fixed-Rate Bonds, FRN, OIS, Swaptions, SOFR Cap/Floor |
+| China | [CNY Swap Curves](#18-cny-swap-curves), [CGB Futures](#19-cgb-futures) |
+| Credit | CDS |
+| Equity | Equity TRS |
+| FX | XCCY, FX Forward, FX Swap, NDF, FX Option |
+| Risk | [Portfolio Risk](#17-portfolio-risk-and-market-snapshots) |
+| Labs | Convertibles, Option Engine Lab |
+
+Yield Curves publishes **USD SOFR** and **EUR ESTR** sessions. XCCY, FX Forward, FX Swap and FX Option require both sessions with matching dates. NDF, FRN, Credit, Equity and the remaining Rates tickets use USD SOFR, except OIS, which uses the selected currency. Portfolio Risk can copy both sessions into a snapshot. The China tools use their own inputs.
 
 ![Menu home at /, with the six desks and the FX panel showing XCCY, FX Forward, FX Swap, and NDF](assets/workbench-tutorial/16-home-fx-desk-panel.png)
 
@@ -195,7 +212,7 @@ The Rates desk order is **Fixed-Rate Bonds**, **FRN**, **OIS**, **Swaptions**, t
 
 ![Menu home Rates panel listing Fixed-Rate Bonds, FRN, OIS, Swaptions, and SOFR Cap/Floor among fourteen workbenches](assets/workbench-tutorial/22-home-rates-panel-frn.png)
 
-*Menu home Rates panel as it looked when the FRN ticket was added. The current directory, with fifteen workbenches including FX Option, is shown in figure 25. Demo spreads and curve pillars are illustrative, not live market data.*
+*Menu home Rates panel when the FRN ticket was added. Figure 25 shows the later addition of FX Option. Demo spreads and curve pillars are illustrative.*
 
 With no USD SOFR session attached, Price & Analyze stays muted (slate) and the ticket shows a session-required banner. The workbench never pastes preset pillars and never falls back to a flat discount curve.
 
@@ -562,4 +579,145 @@ Key results (from the shot above):
 | Expiry / delivery | 2027-03-01 / 2027-03-03 |
 
 The 3M cash-and-carry fair forward is a little above the 1.10 ATM-spot strike, so this long call is slightly in-the-money on a forward basis (unit delta about 0.55). **FX delta · per 1%** is the change in USD NPV after a request-local +1% spot bump, with strike, vol and the session curves held fixed. **IR01 USD / EUR · per 1bp** are parallel +1 bp zero-spread bumps on each session curve; higher USD rates lift the forward and help the call, while higher EUR rates do the opposite.
+
+## 17. Portfolio Risk and market snapshots
+
+Open **Risk → Portfolio Risk** at `/risk/portfolio`. The demo uses the workbench's dated USD SOFR and EUR ESTR presets, a USD fixed-rate bond, two overnight swaps, an FX forward and a European FX call. All quotes are illustrative.
+
+### Run and replay
+
+1. Select **Run portfolio**. The five demo trades on 2026-12-01 give USD 1,052,639.29 of reporting NPV, rounded for display.
+2. Select **Rebuild per quote** and run again. Select `QUOTE:USD:5Y` in the scenario menu or click the corresponding curve bar. The example's change in USD NPV is about +6.98. Compare this with `KEY:USD:5Y`, which moves a zero yield.
+3. Change the signed units or reporting currency and rerun. **Use session curves** copies both curves from Yield Curves only when their dates match. It retains the current spot, volatility, historical fixings and contracted dates. Review those inputs before running a different as-of date.
+4. Use **Save JSON** to keep the complete request, including the market inputs. Paste a saved request into **Edit / replay**, select **Apply JSON**, then run it. This also lets you edit contracts, books, curves and stress definitions.
+
+### REST API
+
+| Method and path | Result |
+|---|---|
+| GET `/api/v1/portfolios/example` | A ready-to-run request with an inline snapshot |
+| POST `/api/v1/market/snapshots` | Validate and bootstrap a snapshot, return its ID and inputs |
+| GET `/api/v1/market/snapshots/{id}` | Retrieve recent market inputs. Unknown IDs return 404 |
+| POST `/api/v1/portfolios/risk` | Return snapshot ID, valuation date, reporting currency, positions, native totals, book and portfolio risk |
+
+With the backend running, try the following in PowerShell.
+
+```powershell
+$base = 'http://localhost:8080/api/v1'
+$request = Invoke-RestMethod "$base/portfolios/example"
+$market = $request.snapshot | ConvertTo-Json -Depth 20
+$saved = Invoke-RestMethod "$base/market/snapshots" -Method Post -ContentType application/json -Body $market
+$request.snapshot = $null
+$request.snapshotId = $saved.snapshotId
+$request.quoteRisk = $true
+$body = $request | ConvertTo-Json -Depth 20
+$report = Invoke-RestMethod "$base/portfolios/risk" -Method Post -ContentType application/json -Body $body
+$report.result.total
+```
+
+Supply exactly one of `snapshot` and `snapshotId`. A successful inline valuation also captures the snapshot. The ID is a SHA-256 fingerprint of the service's serialized input record. Quote and fixing order matter. A process-local LRU holds 32 snapshots without trades. IDs may expire on eviction or restart. Retain the JSON for durable replay and record the application revision alongside it. The store is shared across the service process and has no per-user isolation.
+
+### Market input and contract conventions
+
+- One `evaluationDate` applies to all curves. Supply `curves.USD` with SOFR and/or `curves.EUR` with ESTR. Each curve contains `overnightIndex`, `interpolation`, `settlementDays` and ordered `quotes` with `tenor` and decimal `rate`. Use at least two distinct standard pillar tenors from the example, in ascending maturity order. Interpolation follows the existing OIS factory. No extrapolation beyond the curve end.
+- `usdPerEur` is USD per EUR, required for cross-currency reporting and FX contracts. `fxVolatility` is one absolute Black volatility, e.g. 0.10 for 10%. An FX option needs both curves, spot and volatility.
+- Historical `fixings` are optional entries such as `{"index":"SOFR","date":"2026-11-30","rate":0.042}`. Only valid index fixing dates strictly before the as-of date are accepted. Supply all required past fixings for unpaid OIS coupons. The current day's rate is forecast. Fixings live in the isolated pricing worker scope.
+- Use 1–100 trades with unique `id`, `book`, signed nonzero `quantity` and `terms`. Rates, strikes and notionals remain fixed under shocks. Negative quantity reverses the position. A valuation fails as a whole if one trade cannot be priced.
+- `OIS` is pay fixed, annual, with explicit start and maturity dates, discounted and forecast on the currency's overnight curve. `FIXED_BOND` is long, redeems at 100 and uses the existing backward schedule. The portfolio uses valuation-date NPV throughout. The bond ticket's IR01 is based on settlement value, so it may differ.
+- `FX_FORWARD` buys the EUR amount and sells USD at the contracted USD-per-EUR forward on the value date. `FX_OPTION` buys a CALL or PUT on EUR, priced on expiry with the existing Garman–Kohlhagen engine. Both have a single USD NPV. No double counting of the alternative EUR display value.
+- Only unexpired contracts are accepted. The example uses explicit dates to keep contract terms fixed when the market moves. The workbench does not initiate trades.
+
+### Risk conventions
+
+The signed sum follows [QuantLib CompositeInstrument](https://github.com/lballabio/QuantLib/blob/v1.44.1/ql/instruments/compositeinstrument.cpp). JQuant adds multiple books, currency conversion and named full-revaluation scenarios. Each `risk.pnl` entry equals shocked reporting NPV less base reporting NPV. Repricing and conversion both use the shocked market. `nativeNpv` groups signed base values before conversion.
+
+| Factor | Shock |
+|---|---|
+| `IR01:USD` or `IR01:EUR` | Add 1 bp to that continuous zero curve |
+| `KEY:USD:5Y` | If `keyRates` is enabled, add 1 bp at one of 12 zero-rate keys with the existing piecewise spread convention |
+| `QUOTE:USD:5Y` | If `quoteRisk` is enabled, add 1 bp to one input quote and bootstrap again. Each shifted curve is shared across positions and bypasses the market cache |
+| `FX:+1%` | Multiply USD per EUR by 1.01, including EUR translation |
+| `VOL:+1pt` | Add 0.01 to Black volatility |
+| `STRESS:<name>` | Up to ten joint scenarios. Combine additive `zeroBp` by currency, fractional `spotRelative` and additive `volAbsolute` |
+
+The factor values are finite P&L changes. Do not sum alternative shock definitions as portfolio losses. In particular a quote shock includes recalibration, and a one-point volatility shock includes nonlinear effects.
+
+### Implementation
+
+The immutable market record and generic valuation engine are in `JQuanlib/src/main/java/jquant/portfolio`. The four instrument adapters, OIS bootstrap, snapshot cache and API are in `jquant-service/src/main/java/jquant/service/api/portfolio`. A whole request uses one isolated worker and the configured pricing timeout. Large portfolios with per-pillar recalibration can reach that timeout. No live pricing objects are stored with the snapshot.
+
+Run the focused tests from the repository root.
+
+```shell
+mvn -pl jquant-service -am test "-Dtest=PortfolioRiskEngineTest,PortfolioIntegrationTest" "-Dsurefire.failIfNoSpecifiedTests=false"
+```
+
+## 18. CNY Swap Curves
+
+Open **China → CNY Swap Curves** (`/china/curves`). The examples run immediately. Loading another example replaces your edits. The form displays percentages, so enter `1.75` for 1.75%. Java and REST expect `0.0175`.
+
+1. Select **FR007 example**. For the trade date 2026-05-18, check that **Spot** is 2026-05-19 and the curve has 10 pillars.
+2. Change the first **Par rate (%)** from `1.41` to `1.45`. The previous report clears. Click **Bootstrap curve** and check that the 1M row shows 1.4500% in **Par**.
+3. Compare the par, zero and forward rates on the chart. In **Calibration**, check **DF** for the discount factor and **Error bp** for the difference between the repriced swap and the input quote.
+4. Select **SHIBOR 3M example** to load a compatible set of tenors starting at 6M. The **Index** dropdown alone keeps the existing quotes. Remove any shorter tenors before recalculating.
+
+### Curve conventions and Java API
+
+Java callers use `jquant.china.CnySwapCurve.bootstrap(tradeDate, index, quotes)`. Call `termStructure()` for a JQuanlib `DiscountCurve`, `discount(LocalDate)` within the calibrated range, or `report()` for the pillar table.
+
+- Enter increasing maturities in months, up to 360. Quarterly multiples are supported. FR007 also accepts 1M. Shibor 3M starts at 6M. The [CFETS standard swap specifications, pages 6–7](https://www.chinamoney.com.cn/dqs/cm-s-notice-query/fileDownLoad.do?contentId=2874855&mode=open&priority=0#page=6) list the standard market tenors. Other quarterly tenors allow user scenarios.
+- Spot is one China interbank business day after trade. Set D(spot) = 1. Fixed payments are quarterly ACT/365 with modified following, with one payment for 1M. Each date rolls from the original spot anchor.
+- Projection and discounting use the same curve. Forward-implied compounded FR007 resets or simple Shibor resets telescope over each accrual period. Solve `par × sum(accrual × DF) = 1 − final DF` sequentially with Brent, interpolating log discounts even for intermediate payments inside the segment being solved. The model omits observed first fixings, payment lags, independent collateral discounting and historical resets.
+- `zeroRate` uses continuous ACT/365. `intervalForward` is a simple rate from the prior pillar (initially spot) with ACT/365 for FR007 and ACT/360 for Shibor. Its tenor equals the interval between nodes. `errorBp` is the repriced par rate minus the quote in basis points. A residual above 0.000001 bp in magnitude fails calibration.
+
+## 19. CGB Futures
+
+Open **China → CGB Futures** (`/china/futures`). Prices are per CNY 100 face. The invoice per lot is in CNY. Use percentages for coupons and the repo rate in the form, and decimals in Java or REST. Supply a separate financing rate even if you have already built a CNY swap curve.
+
+1. Select **T example**. Keep cash settlement on 2026-05-18 and matching on 2026-06-12. The payment date is 2026-06-16, giving 29 financing days.
+2. Find bond `260005` in **Delivery ranking** and check its conversion factor of `0.8958`. Expand **Cash flows per ¥100** to compare accrued interest at spot and payment, coupon income and the invoice.
+3. Change **Repo (%)** from `1.4` to `1.5` and click **Rank basket**. Higher funding costs reduce carry and raise net basis. Implied repo stays unchanged because it is calculated from the bond and futures prices.
+4. Select **TF example** to load a five-year basket. Bond `260008` has a factor of `0.9334` for June 2026. To try your own basket, use **Add bond**, enter a unique ID and update the copied terms. Review any exclusion reasons after rerunning.
+
+The sample prices are illustrative. For your own analysis, supply market quotes and the exchange's eligible bond list. Both China tools run independently of the USD/EUR portfolio snapshot.
+
+### Delivery rules and Java API
+
+Java callers use `jquant.china.CgbFutures.analyze(request)` and `conversionFactor(bond, deliveryMonth)`. Provide regular fixed-rate book-entry government bonds. Use the original accrual start as `issueDate`, including for reopened issues, with one or two coupons per year. Check the exchange list for listing status, additions and removals. The engine screens [contract tenor limits](https://futures.cmschina.com/plat_files/upload/png_upload/20240311/202403111710135189153.pdf#page=1) as of the first calendar day of the matching month.
+
+| Contract | Face CNY | Maximum original years | Remaining months |
+| --- | ---: | ---: | --- |
+| TS | 2,000,000 | 5 | 18–27 |
+| TF | 1,000,000 | 7 | 48–63 |
+| T | 1,000,000 | 10 | ≥78 |
+| TL | 1,000,000 | 30 | ≥300 |
+
+The matching date selects the delivery month (March, June, September or December). Enter a trading day through the second Friday, rolled forward if closed. The [delivery process](https://www.shcifco.com/Index/businessinfo/id/465) uses the next three trading days. Cash payment and accrued interest use day two. The model uses the SSE calendar as a trading-day proxy and the IB calendar for cash settlement. Check actual exchange notices for exceptions. Both calendars contain year-specific holiday data through **2026**. Later schedules are provisional.
+
+- The [conversion factor](https://www.e-cffex.com.cn/web/guozhaiqh1/20200805/2088.html) uses whole months, 3% nominal yield and four decimals. Accrued interest uses actual days in the coupon period and seven decimals. Invoice per 100 equals futures price times factor plus accrued interest on payment day. The per-contract invoice rounds to cents.
+- Coupons in (cash settlement, payment day] accrue to the holder on their unadjusted dates. The calculation ignores registration cutoffs, delayed coupon transfers, fees, margins and delivery options. For a chosen matching date it assumes a flat ACT/365 simple repo rate for both financing and coupon reinvestment.
+- Financing exposure equals dirty price times holding years less each coupon times its reinvestment years. IRR equals (invoice + coupons − dirty price) divided by exposure. Gross basis equals clean price minus futures price times factor. Net basis equals gross basis minus carry, or equivalently (repo rate − IRR) times exposure. Fair futures is the price that makes net basis zero for that bond.
+- `ctd` selects maximum IRR. `lowestNetBasis` selects the smallest signed net basis, including negative values. These rankings can differ with different financing exposures. If all bonds fail the screen, both identifiers are null and `excluded` lists the reasons.
+
+Regression tests use [260005 terms](https://zwgls.mof.gov.cn/ywgg/202604/t20260401_3986752.htm) and [published T factors](https://www.hicend.com/Pc/CustomerService/jygg/14909) for March, June and September 2026, plus [260008 terms](https://zwgls.mof.gov.cn/ywgg/202605/t20260522_3990421.htm) and [published TF factors](https://www.eastmoneyfutures.com/pages/news-detail.html?channelID=936&newscode=202604173708946979) for June, September and December 2026.
+
+### China desk API examples
+
+Run the service and use PowerShell with its base URL.
+
+```powershell
+$base = 'http://localhost:8080/api/v1/china'
+$curve = Invoke-RestMethod "$base/curves/example?index=FR007"
+$curve.quotes[0].rate = 0.0145
+$calibrated = Invoke-RestMethod "$base/curves/bootstrap" -Method Post -ContentType 'application/json' -Body ($curve | ConvertTo-Json -Depth 5)
+$calibrated.nodes | Format-Table
+
+$basket = Invoke-RestMethod "$base/futures/example?contract=T"
+$basket.repoRate = 0.015
+$result = Invoke-RestMethod "$base/futures/analyze" -Method Post -ContentType 'application/json' -Body ($basket | ConvertTo-Json -Depth 5)
+$result.deliveries | Format-Table
+$result.excluded
+```
+
+A complete request can also be sent directly to either POST endpoint. The two GET examples return the corresponding request schemas with values. Change `index` to `SHIBOR_3M` or `contract` to `TS`, `TF` or `TL` for other examples.
 
