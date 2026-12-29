@@ -26,6 +26,7 @@ This is a short operation guide for the workbench. The landing page at `/` is a 
 - [18. CNY Swap Curves](#18-cny-swap-curves)
 - [19. CGB Futures](#19-cgb-futures)
   - [China desk API examples](#china-desk-api-examples)
+- [20. JQuant CLI](#20-jquant-cli)
 
 ## Launch the workbench
 
@@ -799,4 +800,98 @@ $result.excluded
 ```
 
 A complete request can also be sent directly to either POST endpoint. The two GET examples return the corresponding request schemas with values. Change `index` to `SHIBOR_3M` or `contract` to `TS`, `TF` or `TL` for other examples.
+
+## 20. JQuant CLI
+
+The CLI runs the Java pricing services locally without a web server, browser, Node.js or model credentials. It uses the same dated demo inputs as the workbench. Use your own market data for actual valuations.
+
+### Build and discover tools
+
+From the repository root, build with Maven and JDK 17. The CLI jar includes its runtime dependencies. The regular service jar still starts the web application.
+
+```powershell
+mvn -pl jquant-service -am package -DskipTests
+.\jquant.cmd --help
+.\jquant.cmd list --pretty
+.\jquant.cmd describe futures.cgb --pretty
+```
+
+On macOS or Linux, substitute `sh ./jquant` for `.\jquant.cmd`. You can also copy the single file `jquant-service/target/jquant-service-1.0-SNAPSHOT-cli.jar` and run `java -jar jquant-service-1.0-SNAPSHOT-cli.jar list` with Java 17.
+
+| Area | Tool names |
+| --- | --- |
+| Curves and futures | `curve.ois`, `curve.cny`, `futures.cgb` |
+| Market data and risk | `market.snapshot`, `portfolio.risk` |
+| Bonds | `bond.fixed`, `bond.frn`, `bond.convertible`, `bond.callable` |
+| Rates | `swap.price`, `swap.ois`, `swap.xccy`, `rates.swaption`, `rates.capfloor` |
+| Credit, equity and options | `credit.cds`, `equity.trs`, `option.vanilla` |
+| FX | `fx.forward`, `fx.swap`, `fx.ndf`, `fx.option` |
+
+### Reproduce the workbench results
+
+1. Run `describe TOOL` to see the input schema, preset IDs and a complete example. Use `example TOOL [PRESET]` for just the request body. Omitting the preset here selects the first example.
+2. Run a specific preset with `run TOOL --preset ID`. Some example tickets include the demo USD SOFR curve that the web page normally gets from a session. Supplying your own JSON bypasses demo inputs entirely.
+3. Use `--select` to return one output field as JSON. Omit it for the complete result. Add `--pretty` for indented output.
+
+```powershell
+.\jquant.cmd example futures.cgb T --select /basket/0 --pretty
+.\jquant.cmd run futures.cgb --preset T --select /ctd
+.\jquant.cmd run portfolio.risk --preset demo --select /result/total/npv
+.\jquant.cmd run portfolio.risk --preset demo --set /quoteRisk=true --select /result/total/pnl/QUOTE:USD:5Y
+```
+
+![PowerShell command transcript showing the first bond in the T basket, CTD, portfolio NPV and five-year quote risk](assets/workbench-tutorial/37-cli-portfolio.jpg)
+
+*Formatted transcript of the PowerShell run. The first bond in the input is 260005. The highest implied repo belongs to T-C. Portfolio results match [section 17](#17-portfolio-risk-and-market-snapshots) after rounding.*
+
+| Selected field | Demo result |
+| --- | ---: |
+| `/ctd` | T-C |
+| `/result/total/npv` | USD 1,052,639.29 |
+| `/result/total/pnl/QUOTE:USD:5Y` | USD +6.98 |
+
+### Edit a quote or supply a file
+
+Use `--set /path=JSON` to replace an existing input value. Repeat the flag for multiple edits. Both `--set` and `--select` use JSON Pointer paths with zero-based array indexes. Rates are decimals. For example, 1.45% is `0.0145`.
+
+```powershell
+.\jquant.cmd run curve.cny --preset FR007 --set /quotes/0/rate=0.0145 --select /nodes/0 --pretty
+```
+
+![Command transcript of the FR007 bootstrap after the first par rate is changed to 0.0145](assets/workbench-tutorial/38-cli-cny.jpg)
+
+*The edited 1M swap matures on 2026-06-22. Its discount factor rounds to 0.9986511, as in [section 18](#18-cny-swap-curves).*
+
+Choose one source per run. Use `--preset ID`, `--input FILE`, `--json OBJECT` or standard input. With no source flag, the CLI waits for JSON on stdin until EOF. Prefer files or stdin for private inputs and strings that would require shell escaping.
+
+```powershell
+.\jquant.cmd example curve.cny FR007 | Set-Content -Encoding utf8 curve.json
+.\jquant.cmd run curve.cny --input curve.json --select /spot
+.\jquant.cmd example bond.fixed ust-5y | .\jquant.cmd run bond.fixed --select /cleanPrice
+```
+
+### Agent and batch calls
+
+Use `list --schemas` to discover tool names, descriptions and structural JSON Schemas in one call. Pricing services check further business rules, including date consistency. For a long-running client, start the jar once with `batch` and pass one UTF-8 JSON object per line through stdin. Pass model-generated data as JSON, keeping the executable and launch arguments fixed. Each nonblank line produces one compact response in order, flushed immediately. Supply either `input` or `preset` and an optional string or integer `id`.
+
+```powershell
+@'
+{"id":"curve","tool":"curve.cny","input":{"tradeDate":"2026-05-18","index":"FR007","quotes":[{"months":1,"rate":0.0145}]}}
+{"id":"basket","tool":"futures.cgb","preset":"T"}
+'@ | .\jquant.cmd batch
+```
+
+Each response includes `line`, the supplied `id` and either `result` or `error`. Inspect individual responses even if the process exits with code 5. To process a saved stream, use `batch --input requests.jsonl`. The size limit is 4 MiB per input file in single mode or per line in batch mode.
+
+A `market.snapshot` call returns `snapshotId` and `snapshot`. A later `portfolio.risk` request can reference the ID in the **same batch process** while it remains in the 32-entry cache. Across processes, embed the saved `snapshot` in the portfolio request and omit `snapshotId`. Keep the dates, trades and scenario definitions for replay.
+
+| Exit code | Meaning |
+| ---: | --- |
+| 0 | Success |
+| 2 | Invalid arguments, JSON, input values or selection path |
+| 3 | Calculation failure or timeout |
+| 4 | File or stream error |
+| 5 | One or more batch requests failed. Other requests continued |
+
+A single successful calculation writes JSON to stdout. A rejected single request writes an error object to stderr with `error.code`, `error.exitCode` and `error.message`. Unknown fields, duplicate JSON keys and invalid edit paths are rejected.
 

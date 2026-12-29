@@ -11,7 +11,7 @@
 
 **JQuant** is a Java implementation of [QuantLib](https://www.quantlib.org/). It brings the curves, swaps, volatilities, bonds, credit, and options used in everyday institutional pricing onto the JVM, and checks the numbers against official tests.
 
-It is not a line-by-line translation of the C++ sources, and it is not an official QuantLib project. The core library, **JQuanlib**, follows official semantics. On top of it sit a Spring Boot service and a local workbench — a multi-desk pricing studio (Curves, Rates, Credit, Equity, FX, and Labs).
+JQuant is an independent Java implementation. Its core library, **JQuanlib**, follows QuantLib semantics. The local workbench, REST API and [JQuant CLI](docs/workbench-tutorial.md#20-jquant-cli) share the Java pricing services.
 
 ## Coverage
 
@@ -30,14 +30,29 @@ The day-to-day pricing stack is in place.
 ```mermaid
 flowchart LR
   W["jquant-web<br/>Vite / React Workbench"] --> S["jquant-service<br/>Spring Boot + OpenAPI"]
-  S --> C["JQuanlib<br/>Java 17 pricing core"]
+  S --> P["Java pricing services"]
+  CLI["JQuant CLI<br/>JSON and JSON Lines"] --> P
+  P --> C["JQuanlib<br/>Java 17 pricing core"]
 ```
 
-The workbench opens at a standalone menu home (`/`). Products are grouped by desk: **Curves** (Yield Curves); **Rates** (Fixed-Rate Bonds, FRN, OIS, Swaptions, SOFR Cap/Floor); **Credit** (CDS); **Equity** (Equity TRS); **FX** (XCCY with constant-notional or mark-to-market, FX Forward, FX Swap, a cash-settled USD NDF (USD/CNY, USD/KRW, USD/TWD, USD/BRL), and a USD/EUR European FX Option); and **Labs** (Convertibles, Option Engine Lab). Yield Curves publishes dual USD SOFR and EUR ESTR session curves for the FX desk. The NDF ticket discounts on the USD SOFR session only; EUR is not required. The FX Option ticket binds both the USD SOFR and EUR ESTR sessions (Garman–Kohlhagen). The OIS ticket binds only the selected currency's session (USD SOFR or EUR ESTR); it does not require both. The FRN ticket binds the USD SOFR session only. A Price click returns parallel IR01 / CS01 / FX delta and key-rate (bucketed) IR01 on the rates and XCCY tickets. The root Maven POM builds JQuanlib and jquant-service only; jquant-web is a separate npm app.
+The workbench opens at the menu home (`/`). Its eight desks cover Curves, Rates, China, Credit, Equity, FX, Risk and Labs. Yield Curves publishes dual USD SOFR and EUR ESTR session curves for the FX desk. The NDF ticket discounts on the USD SOFR session only. The FX Option ticket binds both the USD SOFR and EUR ESTR sessions (Garman–Kohlhagen). The OIS ticket binds only the selected currency's session (USD SOFR or EUR ESTR). The FRN ticket binds the USD SOFR session only. A Price click returns parallel IR01 / CS01 / FX delta and key-rate (bucketed) IR01 on the rates and XCCY tickets.
+
+The root Maven build produces JQuanlib, the Spring Boot service and an offline CLI jar. The web UI is a separate npm app.
 
 ## Quick start
 
 You need **JDK 17** and **Maven**. The workbench also requires **Node.js**.
+
+To use the CLI from PowerShell, run the following in the repository root.
+
+```powershell
+mvn -pl jquant-service -am package -DskipTests
+.\jquant.cmd list --pretty
+.\jquant.cmd run futures.cgb --preset T --select /ctd
+.\jquant.cmd run portfolio.risk --preset demo --select /result/total/npv
+```
+
+On macOS and Linux, use `sh ./jquant` in place of `.\jquant.cmd`. See [JQuant CLI](docs/workbench-tutorial.md#20-jquant-cli) for all tools, agent schemas, file input, batch mode and exit codes.
 
 Run the core library tests:
 

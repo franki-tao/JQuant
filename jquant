@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+jar="$dir/jquant-service/target/jquant-service-1.0-SNAPSHOT-cli.jar"
+if [ ! -r "$jar" ]; then
+  echo '{"error":{"code":"NOT_BUILT","exitCode":4,"message":"Run mvn -pl jquant-service -am package -DskipTests in the repository root"}}' >&2
+  exit 4
+fi
+# Git Bash rewrites JSON Pointers as Windows paths when invoking java.exe.
+case "${OSTYPE:-}" in
+  msys*)
+    previous=
+    for arg in "$@"; do
+      case "$previous" in
+        --select|--set) MSYS2_ARG_CONV_EXCL="${MSYS2_ARG_CONV_EXCL:+$MSYS2_ARG_CONV_EXCL;}$arg" ;;
+      esac
+      previous=$arg
+    done
+    export MSYS2_ARG_CONV_EXCL
+    ;;
+esac
+exec "${JAVA_HOME:+$JAVA_HOME/bin/}java" -jar "$jar" "$@"

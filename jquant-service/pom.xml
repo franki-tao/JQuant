@@ -19,6 +19,7 @@
 
     <properties>
         <java.version>17</java.version>
+        <start-class>jquant.service.JQuantServiceApplication</start-class>
         <springdoc.version>2.6.0</springdoc.version>
     </properties>
 
@@ -54,9 +55,31 @@
 
     <build>
         <plugins>
+            <!-- Give each Boot repackage execution a plain input jar. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>cli-classes</id>
+                        <goals><goal>jar</goal></goals>
+                        <configuration><classifier>cli</classifier></configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>cli</id>
+                        <goals><goal>repackage</goal></goals>
+                        <configuration>
+                            <classifier>cli</classifier>
+                            <mainClass>jquant.cli.JQuantCli</mainClass>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
