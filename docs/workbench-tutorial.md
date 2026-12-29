@@ -43,6 +43,10 @@ The browser opens at the menu home (`/`). Choose a product there or from the gro
 
 The menu home at `/` groups 18 workbenches across eight desks. Select a product to open its page, or use the JQ logo to return home. The grouped header keeps your session curves attached as you move between desks.
 
+![Menu home showing all eight desks, with CNY Swap Curves and CGB Futures under China and Portfolio Risk under Risk](assets/workbench-tutorial/30-home-china-risk.jpg)
+
+*Menu home with 18 workbenches. The China desk is at the top right. Portfolio Risk is in the Risk desk at the bottom left.*
+
 | Desk | Workbenches |
 | --- | --- |
 | Curves | Yield Curves |
@@ -586,10 +590,38 @@ Open **Risk → Portfolio Risk** at `/risk/portfolio`. The demo uses the workben
 
 ### Run and replay
 
-1. Select **Run portfolio**. The five demo trades on 2026-12-01 give USD 1,052,639.29 of reporting NPV, rounded for display.
-2. Select **Rebuild per quote** and run again. Select `QUOTE:USD:5Y` in the scenario menu or click the corresponding curve bar. The example's change in USD NPV is about +6.98. Compare this with `KEY:USD:5Y`, which moves a zero yield.
-3. Change the signed units or reporting currency and rerun. **Use session curves** copies both curves from Yield Curves only when their dates match. It retains the current spot, volatility, historical fixings and contracted dates. Review those inputs before running a different as-of date.
-4. Use **Save JSON** to keep the complete request, including the market inputs. Paste a saved request into **Edit / replay**, select **Apply JSON**, then run it. This also lets you edit contracts, books, curves and stress definitions.
+1. Click **Load demo**. Keep **Reporting currency** on USD, **Key rates** checked and **Rebuild per quote** unchecked.
+2. Click **Run portfolio**. In **Position contributions**, keep **Scenario** on **IR01 · USD**.
+3. Compare the P&L by trade with the two book totals above it. Scroll down to **Stress tests** and **Curve risk · +1 bp**.
+
+![Portfolio Risk with five signed positions, USD book totals, position contributions, stress tests and key-rate bars](assets/workbench-tutorial/31-portfolio-results.jpg)
+
+*Five trades valued on 2026-12-01 with USD per EUR at 1.1 and Black volatility at 0.10. The top row reports portfolio totals in USD. The curve bars show the effect of moving one zero-rate key by 1 bp.*
+
+| Metric | USD |
+| --- | ---: |
+| Net present value | 1,052,639.29 |
+| IR01 · EUR | −653.70 |
+| IR01 · USD | +5.58 |
+| EUR spot +1% | +1,293.80 |
+| Vol +1pt | +2,149.22 |
+| Rates up 50bp · P&L | −32,172.89 |
+| EUR down 5%, vol up 2pt · P&L | +9,287.43 |
+
+### Compare a quote bump with a key-rate bump
+
+Check **Rebuild per quote** and click **Run portfolio** again. Under **Position contributions**, select `QUOTE:USD:5Y` in **Scenario** or click its bar in **Curve risk · +1 bp**.
+
+![Position contributions with Rebuild per quote enabled and QUOTE:USD:5Y selected, showing total P&L of USD 6.98](assets/workbench-tutorial/32-portfolio-quote-5y.jpg)
+
+*The 5Y USD market quote rises by 1 bp and the curve is rebuilt. UST-01 loses USD 451.73 and SOFR-01 gains USD 458.71. The other three positions show zero change, leaving a net gain of USD 6.98.*
+
+Switch **Scenario** to `KEY:USD:5Y`. The gain is USD 4.09. This scenario shifts the 5Y zero yield directly. Rebuilding from a changed market quote also changes the shape of the calibrated curve, so the cash flows receive different discount factors.
+
+### Replay a snapshot
+
+1. Change the signed units or reporting currency and rerun. **Use session curves** copies both curves from Yield Curves only when their dates match. It retains the current spot, volatility, historical fixings and contracted dates. Review those inputs before running a different as-of date.
+2. Use **Save JSON** to keep the complete request, including the market inputs. Paste a saved request into **Edit / replay**, select **Apply JSON**, then click **Run portfolio**. This also lets you edit contracts, books, curves and stress definitions.
 
 ### REST API
 
@@ -656,10 +688,32 @@ mvn -pl jquant-service -am test "-Dtest=PortfolioRiskEngineTest,PortfolioIntegra
 
 Open **China → CNY Swap Curves** (`/china/curves`). The examples run immediately. Loading another example replaces your edits. The form displays percentages, so enter `1.75` for 1.75%. Java and REST expect `0.0175`.
 
-1. Select **FR007 example**. For the trade date 2026-05-18, check that **Spot** is 2026-05-19 and the curve has 10 pillars.
-2. Change the first **Par rate (%)** from `1.41` to `1.45`. The previous report clears. Click **Bootstrap curve** and check that the 1M row shows 1.4500% in **Par**.
-3. Compare the par, zero and forward rates on the chart. In **Calibration**, check **DF** for the discount factor and **Error bp** for the difference between the repriced swap and the input quote.
-4. Select **SHIBOR 3M example** to load a compatible set of tenors starting at 6M. The **Index** dropdown alone keeps the existing quotes. Remove any shorter tenors before recalculating.
+### FR007
+
+1. Select **FR007 example** and keep the trade date at 2026-05-18. The quotes on the left run from 1M to 10Y.
+2. Check **Spot** and **Pillars** above the chart. The curve starts on 2026-05-19 with a discount factor of 1.
+3. In **Calibration**, compare the quoted par rate, the continuous zero rate and the simple forward from the previous pillar. **Error bp** shows the difference between the repriced swap and the input quote.
+
+![FR007 quotes and term structure with ten pillars, spot date 2026-05-19 and the full calibration table](assets/workbench-tutorial/33-cny-fr007-curve.jpg)
+
+*FR007 example before editing. The blue par and green zero curves nearly overlap. The dashed amber line shows interval forwards. The largest absolute repricing error is 3.82 × 10⁻¹¹ bp.*
+
+| Tenor | Par | DF | Zero | Forward |
+| --- | ---: | ---: | ---: | ---: |
+| 1M | 1.4100% | 0.9986883 | 1.4091% | 1.4100% |
+| 3M | 1.4300% | 0.9964086 | 1.4274% | 1.4398% |
+| 5Y | 1.7300% | 0.9170768 | 1.7303% | 1.9517% |
+| 10Y | 1.9300% | 0.8236376 | 1.9387% | 2.2829% |
+
+Change the first **Par rate (%)** from `1.41` to `1.45`. The previous report clears. Click **Bootstrap curve**. The 1M discount factor falls to 0.9986511. The 3M discount factor stays at 0.9964086, so the forward from 1M to 3M falls from 1.4398% to 1.4164%.
+
+### Shibor 3M
+
+Select **SHIBOR 3M example** to load eight quotes starting at 6M. If you switch only the **Index** dropdown, the form keeps the FR007 quotes. Remove the 1M and 3M rows before recalculating.
+
+![Shibor 3M example with eight pillars starting at 6M and ACT/360 interval forwards](assets/workbench-tutorial/34-cny-shibor-3m.jpg)
+
+*Shibor 3M with the same trade and spot dates. The first row shows a 6M par rate of 1.5800%, a discount factor of 0.9920824 and a forward of 1.5615%. The fixed leg uses ACT/365 and the forward uses ACT/360.*
 
 ### Curve conventions and Java API
 
@@ -674,10 +728,35 @@ Java callers use `jquant.china.CnySwapCurve.bootstrap(tradeDate, index, quotes)`
 
 Open **China → CGB Futures** (`/china/futures`). Prices are per CNY 100 face. The invoice per lot is in CNY. Use percentages for coupons and the repo rate in the form, and decimals in Java or REST. Supply a separate financing rate even if you have already built a CNY swap curve.
 
-1. Select **T example**. Keep cash settlement on 2026-05-18 and matching on 2026-06-12. The payment date is 2026-06-16, giving 29 financing days.
-2. Find bond `260005` in **Delivery ranking** and check its conversion factor of `0.8958`. Expand **Cash flows per ¥100** to compare accrued interest at spot and payment, coupon income and the invoice.
-3. Change **Repo (%)** from `1.4` to `1.5` and click **Rank basket**. Higher funding costs reduce carry and raise net basis. Implied repo stays unchanged because it is calculated from the bond and futures prices.
-4. Select **TF example** to load a five-year basket. Bond `260008` has a factor of `0.9334` for June 2026. To try your own basket, use **Add bond**, enter a unique ID and update the copied terms. Review any exclusion reasons after rerunning.
+### Ten-year contract
+
+1. Select **T example**. Keep **Cash settlement** on 2026-05-18, **Matching date** on 2026-06-12, **Futures price** at 111.32 and **Repo (%)** at 1.4.
+2. Check **Payment day** and **Financing days**. The bond purchase is financed for 29 days through 2026-06-16.
+3. Expand **Cash flows per ¥100** below **Delivery ranking**. Match the bond IDs across the two tables.
+
+![Ten-year CGB futures basket with T-C ranked first, conversion factors, invoice amounts and expanded cash flows per CNY 100](assets/workbench-tutorial/35-cgb-t-delivery.jpg)
+
+*June 2026 T example with a CNY 1,000,000 contract face. T-C has both the highest implied repo and the lowest net basis. T-B earns a coupon of 0.9000 per CNY 100 between settlement and payment.*
+
+| Bond | Implied repo | Net basis | Carry | Factor | Invoice (CNY per lot) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| T-C | 13.1981% | −0.9701 | 0.0504 | 0.9346 | 1,045,703.79 |
+| T-B | 6.0891% | −0.3767 | 0.0308 | 0.9060 | 1,008,854.28 |
+| 260005 | 1.8941% | −0.0393 | 0.0288 | 0.8958 | 1,002,570.58 |
+
+For `260005`, multiply the futures price by the conversion factor and add accrued interest at payment. The invoice is `111.32 × 0.8958 + 0.5366022 = 100.2570582` per CNY 100. Multiply by 10,000 to get CNY 1,002,570.58 per lot after rounding.
+
+Change **Repo (%)** to `1.5` and click **Rank basket**. For `260005`, carry falls to 0.0209 and net basis rises to −0.0313. Implied repo stays at 1.8941% because the bond and futures prices are unchanged.
+
+### Five-year contract
+
+Select **TF example** to replace the basket and reset **Repo (%)** to 1.4. The settlement and matching dates stay the same.
+
+![Five-year CGB futures example showing TF-B and 260008 in the delivery ranking](assets/workbench-tutorial/36-cgb-tf-ranking.jpg)
+
+*June 2026 TF example at a futures price of 106.93. TF-B ranks first. Bond 260008 has a conversion factor of 0.9334 and a fair futures price of 106.9338.*
+
+To try your own basket, click **Add bond**, enter a unique ID and update the copied terms. Click **Rank basket** and review any exclusion reasons below the table.
 
 The sample prices are illustrative. For your own analysis, supply market quotes and the exchange's eligible bond list. Both China tools run independently of the USD/EUR portfolio snapshot.
 
